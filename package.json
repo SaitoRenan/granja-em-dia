@@ -1,0 +1,13 @@
+{
+  "name": "granja-em-dia",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test teste/contas.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

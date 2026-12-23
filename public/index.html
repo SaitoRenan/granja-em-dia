@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Granja em dia</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Controle diário da granja: ovos, aves, ração e cuidados.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffc629">
+<link rel="manifest" href="/manifesto.webmanifest">
+<link rel="icon" href="/icones/192.png"><link rel="apple-touch-icon" href="/icones/180.png">
+<link rel="stylesheet" href="/fontes/fontes.css">
+<style>
+:root{color-scheme:light dark;--gema:light-dark(#ffc629,#ffc629);--campo-mapa:light-dark(#ffc629,#4a3207);--sobre:light-dark(#2b1608,#ffe9bd);--bg:light-dark(#fff,#17100b);--ink:light-dark(#2b1608,#f6ebe0);--leve:light-dark(#6d5646,#bda898);--linha:light-dark(#e9dfd7,#3d2f25);--suave:light-dark(#faf5f0,#221811);--crista:light-dark(#c62419,#ff7a6b);--nacrista:light-dark(#fff,#2b1608);--menu:light-dark(#2b1608,#241a12);--parede:light-dark(#fff,#241a12);--telha:light-dark(#8a4a24,#b0683c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding:16px 0 96px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.n{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;line-height:1.1;margin:0;font-weight:700}
+h1{font-size:clamp(28px,4.4vw,40px);text-wrap:balance}h2{font-size:23px}h3{font-size:18px}p{margin:0;max-width:68ch}.leve{color:var(--leve)}
+#tela{max-width:1080px;margin:auto;padding:20px 16px 110px;display:grid;gap:26px}
+section,form,.pilha{display:grid;gap:14px;align-content:start}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:46px;padding:9px 18px;border-radius:10px;border:0;background:var(--gema);color:#2b1608;font-weight:600;cursor:pointer}
+button.sec{background:transparent;box-shadow:inset 0 0 0 1.5px var(--leve);color:var(--ink)}
+button.mau{background:transparent;color:var(--crista);box-shadow:inset 0 0 0 1.5px var(--crista)}button.liso{background:none;color:var(--ink);padding:9px 6px}
+button:disabled{opacity:.4}:focus-visible{outline:3px solid var(--crista);outline-offset:2px}
+input,select,textarea{width:100%;min-height:50px;padding:10px 12px;border:1.5px solid var(--leve);border-radius:10px;background:var(--bg);color:var(--ink)}
+input[inputmode]{font-weight:600;font-size:18px}
+label{display:grid;gap:4px;font-weight:600;align-content:start}label small,legend small{font-weight:400;color:var(--leve)}
+.lin{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.cresce{flex:1 1 200px}
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:14px}.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:10px}legend{padding:0 0 8px;font:700 19px/1.2 "Barlow Semi Condensed",sans-serif}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:right;padding:10px 8px;border-bottom:1px solid var(--linha);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--leve)}
+#menu{position:fixed;z-index:5;inset:auto 0 0;background:var(--menu);display:flex;padding-bottom:env(safe-area-inset-bottom,0)}
+#menu a{flex:1;display:grid;justify-items:center;gap:2px;padding:9px 2px 8px;color:#f0dfd0;text-decoration:none;font-size:14px;font-weight:600}#menu strong{display:none}
+#menu a[aria-current]{color:var(--gema)}#menu svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:900px){#menu{inset:0 auto 0 0;width:196px;flex-direction:column;padding:22px 12px;gap:4px}#menu strong{display:block;color:#fff;font:700 25px/1 "Barlow Semi Condensed",sans-serif;padding:0 12px 18px}#menu a{flex:none;display:flex;align-items:center;gap:12px;font-size:17px;padding:11px 12px;border-radius:10px}#menu a[aria-current]{background:var(--gema);color:#2b1608}#fora{margin-left:196px}#tela{padding:30px 36px 60px}}
+#faixa{background:var(--suave);padding:9px 16px;text-align:center;font-size:15px;display:none;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}#faixa button{min-height:36px;padding:4px 14px}
+#faixa.ruim{background:var(--crista);color:var(--nacrista)}
+#nota{position:fixed;z-index:6;bottom:84px;left:16px;right:16px;margin:auto;max-width:460px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:10px;display:none;gap:12px;align-items:center;justify-content:space-between}#nota button{min-height:38px}
+.abas{display:flex;gap:6px;overflow-x:auto;padding:3px}.abas a{flex:none;padding:10px 16px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600}.abas a[aria-current]{background:var(--ink);color:var(--bg)}
+.mapa{background:var(--campo-mapa);color:var(--sobre);border-radius:16px;padding:16px clamp(8px,2vw,22px) 20px;display:grid;gap:14px}
+.fila{display:grid;gap:6px}.fila>div{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(3px,.9vw,10px)}.fila h3{font-size:16px}
+.canto{display:grid;grid-template-columns:2fr 3fr;gap:clamp(12px,5vw,60px)}.canto .fila:first-child>div{grid-template-columns:repeat(2,minmax(0,1fr))}.canto .fila:last-child>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-rows:20px 1fr;min-height:78px;text-align:center;border-radius:4px}
+.g::before{content:"";background:var(--telha);clip-path:polygon(50% 0,100% 100%,0 100%);margin:0 -2px}
+.g>span{background:var(--parede);color:var(--ink);display:grid;align-content:center;padding:5px 0 7px;border-radius:0 0 4px 4px;line-height:1.15;font-size:14px}.g b{font:700 19px/1.1 "Barlow Semi Condensed",sans-serif}
+.g.n1>span{background:light-dark(#2b1608,#ffc629);color:light-dark(#fff,#2b1608)}.g.n2>span,.g.n3>span{background:var(--crista);color:var(--nacrista)}
+.g.falta>span{background:light-dark(#ffe6a3,#33230a);color:var(--sobre)}.g.falta::before{opacity:.45}.g[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:3px}
+.g:focus-visible{outline:3px solid var(--crista);outline-offset:3px}
+.nota-mapa{font-size:14px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px 28px}.nums .n{font-size:36px;display:block;white-space:nowrap}.nums .n small{font-size:20px}
+@media(max-width:460px){th,td{padding:9px 4px;font-size:14px}.nums{grid-template-columns:1fr 1fr}.nums .n{font-size:31px}.g>span{font-size:13px}.g b{font-size:17px}}
+.item{display:grid;grid-template-columns:54px 1fr auto;gap:12px;padding:12px 0;border-bottom:1px solid var(--linha);align-items:center;width:100%;text-align:left;background:none;border-radius:0;color:var(--ink);font-weight:400}
+.item>b{font:700 18px/1 "Barlow Semi Condensed",sans-serif;padding:10px 0;text-align:center;background:var(--linha);border-radius:8px}.item.n1>b{background:var(--gema);color:#2b1608}.item.n2>b,.item.n3>b{background:var(--crista);color:var(--nacrista)}.item::after{content:"›";font-size:24px;color:var(--leve)}
+.duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:30px}
+.reg{display:grid;gap:3px;padding:14px 0;border-bottom:1px solid var(--linha)}.reg .lin{margin-top:6px}.reg button{min-height:42px;padding:7px 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips label{display:block;position:relative}.chips input{position:absolute;inset:0;opacity:0;min-height:0;height:100%;cursor:pointer}.chips span{display:block;padding:10px 14px;border-radius:10px;box-shadow:inset 0 0 0 1.5px var(--leve);font-weight:600}.chips input:checked+span{background:var(--ink);color:var(--bg)}.chips input:focus-visible+span{outline:3px solid var(--crista);outline-offset:2px}
+.caixa{background:var(--suave);border-radius:12px;padding:14px 16px}.caixa.ruim{background:var(--crista);color:var(--nacrista)}.caixa.ruim a{color:inherit}
+body.fora #menu{display:none}body.fora #fora{margin:0}
+.passos{margin:0;padding-left:26px;display:grid;gap:9px;max-width:70ch}.passos li::marker{font-weight:700}
+.grade{display:grid;gap:8px;max-width:640px}.grade>div{display:grid;grid-template-columns:38px repeat(5,minmax(0,1fr));gap:6px;align-items:center}.grade b{font:700 19px/1 "Barlow Semi Condensed",sans-serif}.grade input{padding:8px 4px;text-align:center;min-height:46px}.grade .cab{position:sticky;top:0;background:var(--bg);padding:8px 0;font-weight:600;font-size:14px;line-height:1.2;text-align:center;align-items:end;z-index:1}
+.portas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:4px 28px}.portas a{display:grid;padding:15px 0;border-bottom:1px solid var(--linha);color:var(--ink);text-decoration:none}.portas b{font:700 21px/1.2 "Barlow Semi Condensed",sans-serif}
+summary{cursor:pointer;font-weight:600;padding:11px 0}details[open]>summary{margin-bottom:6px}
+input[type=checkbox].sim{width:26px;min-height:26px;height:26px;accent-color:var(--crista);flex:none}
+.barra{height:10px;border-radius:5px;background:var(--linha);overflow:hidden}.barra i{display:block;height:100%;background:var(--gema)}
+svg.graf{display:block;width:100%;height:220px;touch-action:pan-y;cursor:crosshair}svg.graf text{font:14px Barlow,sans-serif;fill:var(--leve)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<nav id="menu" aria-label="Telas"><strong>Granja<br>em dia</strong>
+<a href="#hoje"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9H3zM9 20v-6h6v6"/></svg>Hoje</a>
+<a href="#lancar"><svg viewBox="0 0 24 24"><path d="M5 4h14v17H5zM9 2h6v4H9zM9 12h6M9 16h6"/></svg>Lançar</a>
+<a href="#problemas"><svg viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4M12 17v.1"/></svg>Cuidados</a>
+<a id="m-ovos" href="#ovos"><svg viewBox="0 0 24 24"><path d="M12 3c4 0 7 6 7 11a7 7 0 0 1-14 0c0-5 3-11 7-11z"/></svg>Ovos</a>
+<a href="#mais"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Mais</a></nav>
+<div id="fora"><div id="faixa" role="status"></div><main id="tela"><h1>Granja em dia</h1><p>Abrindo os dados…</p></main></div>
+<div id="nota" role="status"></div>
+<script src="logica.js"></script>
+<script src="planilha.js"></script>
+<script src="dados.js"></script>
+<script src="foto.js"></script>
+<script src="telas.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

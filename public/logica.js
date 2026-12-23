@@ -1,0 +1,406 @@
+// Contas do sistema da granja. Este arquivo não mexe na tela: só recebe dados e devolve números.
+(function (raiz) {
+  // Na ordem em que os galinheiros ficam na granja: B em cima, A embaixo, do 1 ao 9.
+  const de1a9 = (letra) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => letra + n);
+  const BLOCOS = [
+    { nome: "Bloco B", locais: de1a9("B") },
+    { nome: "Bloco A", locais: de1a9("A") },
+    { nome: "Bloco C", locais: ["C1", "C2"] },
+    { nome: "Pinteiros", locais: ["P1", "P2", "P3"] },
+  ];
+  const PINTEIROS = BLOCOS[3].locais;
+  const GALINHEIROS = BLOCOS.slice(0, 3).flatMap((b) => b.locais);
+  const LOCAIS = [...GALINHEIROS, ...PINTEIROS];
+  const BANDEJA = 30;
+  const CAIXA = 360;
+
+  // Tipos por peso da Portaria SDA/MAPA 1.179/2024.
+  const TIPOS = [
+    { id: "jumbo", nome: "Jumbo", peso: "68 g ou mais" },
+    { id: "extra", nome: "Extra", peso: "58 a 67,99 g" },
+    { id: "grande", nome: "Grande", peso: "48 a 57,99 g" },
+    { id: "medio", nome: "Médio", peso: "38 a 47,99 g" },
+    { id: "industrial", nome: "Sujo", peso: "tudo que não é comercial" },
+  ];
+
+  // Limites iniciais dos avisos. Podem ser mudados em Ajustes.
+  const LIMITES = { queda: 3, mortalidade: 0.1, racao: 10, agua: 15, ruins: 5, calor: 32, curva: 5 };
+
+  const TRATOS = ["Vacina", "Remédio", "Vermífugo", "Vitamina", "Ácaro e piolho", "Moscas", "Ratos", "Limpeza e desinfecção"];
+  const PROBLEMAS = ["Aves doentes", "Calor", "Água", "Ração", "Energia", "Equipamento", "Pragas", "Estrutura", "Aves soltas ou fugidas", "Outro"];
+
+  // Postura esperada (%), mínimo e máximo por semana de vida, dos guias da Hy-Line.
+  const CURVAS = {
+    vermelha: {
+      nome: "Vermelha (guia Hy-Line Brown)",
+      pontos: [[18, 6.7, 7], [19, 24, 25.2], [20, 52.5, 55], [21, 75.9, 79.6], [22, 87, 91.2], [23, 90.9, 95.1],
+        [24, 92.4, 97], [26, 93.6, 98.5], [30, 93.3, 98.2], [35, 92.7, 97.8], [40, 91.9, 97.2], [45, 91.1, 96.5],
+        [50, 90, 95.6], [55, 88.8, 94.5], [60, 87.4, 93.2], [65, 85.4, 91.5], [70, 83.6, 89.8], [75, 81.7, 88.1],
+        [80, 79.7, 86.1], [85, 77.6, 84.1], [90, 75.4, 82]],
+    },
+    branca: {
+      nome: "Branca (guia Hy-Line W-80)",
+      pontos: [[19, 6.5, 6.7], [20, 42.5, 44.2], [21, 72.3, 75.3], [22, 81.8, 85.2], [23, 86.9, 90.5], [24, 89.8, 93.5],
+        [26, 92.5, 96.3], [28, 93.9, 97.7], [31, 94.4, 98.2], [35, 94, 97.8], [40, 93.1, 96.9], [45, 92.2, 96],
+        [50, 91.4, 95.1], [55, 90.6, 94.3], [60, 89.7, 93.4], [65, 88.9, 92.5], [70, 88.1, 91.7], [75, 86.9, 90.5],
+        [80, 85.2, 88.7], [85, 83.5, 86.9], [90, 81.8, 85.2]],
+    },
+  };
+
+  // Datas são textos "2026-12-22", no dia local.
+  const iso = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+  const data = (s) => { const [a, m, d] = s.split("-").map(Number); return new Date(a, m - 1, d, 12); };
+  const somaDias = (s, n) => { const d = data(s); d.setDate(d.getDate() + n); return iso(d); };
+  const diasEntre = (a, b) => Math.round((data(b) - data(a)) / 864e5);
+
+  // Aceita "1.250", "45,5" e "45.5". Vazio vira null; texto inválido vira NaN.
+  function numero(texto) {
+    const t = String(texto ?? "").trim();
+    if (!t) return null;
+    if (!/^\d[\d.]*(,\d+)?$/.test(t)) return NaN;
+    return Number(t.replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."));
+  }
+
+  const fmt = (n, casas = 0) => n == null || !isFinite(n) ? "–"
+    : n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+
+  function caixas(ovos) {
+    const cx = Math.floor(ovos / CAIXA), bd = Math.floor((ovos % CAIXA) / BANDEJA), un = ovos % BANDEJA;
+    const partes = [];
+    if (cx) partes.push(fmt(cx) + " cx");
+    if (bd) partes.push(bd + " bd");
+    if (un) partes.push(un + " un");
+    return partes.join(" + ") || "0";
+  }
+
+  const loteEm = (S, local, dia) => S.lotes.find((l) => l.local === local && l.inicio <= dia && (!l.fim || dia <= l.fim)) || null;
+  const registro = (S, local, dia) => (S.dias[local] || {})[dia] || null;
+
+  // Soma um campo dos dias do lote, da entrada até "ate" (sem incluir esse dia).
+  function somaLote(S, lote, ate, campos) {
+    let total = 0;
+    for (const [dia, r] of Object.entries(S.dias[lote.local] || {})) {
+      if (r && dia >= lote.inicio && dia < ate && (!lote.fim || dia <= lote.fim)) for (const c of campos) total += r[c] || 0;
+    }
+    return total;
+  }
+
+  // No galinheiro só existem dois montes: limpo (comercial) e sujo, que é todo o resto.
+  function calcular(S, local, dia) {
+    const lote = loteEm(S, local, dia), r = registro(S, local, dia);
+    if (!lote) return { local, dia, lote: null, r };
+    const aves = lote.aves - somaLote(S, lote, dia, ["mortas", "retiradas"]);
+    const c = { local, dia, lote, r, aves, semana: lote.nasc ? Math.floor(diasEntre(lote.nasc, dia) / 7) : null };
+    c.mortasTotal = somaLote(S, lote, somaDias(dia, 1), ["mortas"]);
+    c.mortalidadeTotal = lote.aves ? (c.mortasTotal / lote.aves) * 100 : null;
+    if (!r || aves <= 0) return c;
+    if (r.ovos != null) c.postura = (r.ovos / aves) * 100;
+    if (r.racao != null) c.gramas = (r.racao * 1000) / aves;
+    if (r.agua != null) c.ml = (r.agua * 1000) / aves;
+    if (r.racao != null && r.ovos) c.conversao = r.racao / (r.ovos / 12);
+    if (r.mortas != null) c.mortalidade = (r.mortas / aves) * 100;
+    if (r.ovos && r.sujos != null) c.ruins = (r.sujos / r.ovos) * 100;
+    return c;
+  }
+
+  // Média dos últimos lançamentos do mesmo lote, antes do dia. Precisa de pelo menos 3.
+  function media(S, local, dia, campo) {
+    const lote = loteEm(S, local, dia), v = [];
+    for (let i = 1; i <= 10 && v.length < 7; i++) {
+      const d = somaDias(dia, -i);
+      if (!lote || d < lote.inicio) break;
+      const n = calcular(S, local, d)[campo];
+      if (n != null) v.push(n);
+    }
+    return v.length >= 3 ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  }
+
+  function esperado(linhagem, semana) {
+    const p = CURVAS[linhagem]?.pontos;
+    if (!p || semana == null || semana < p[0][0] || semana > p.at(-1)[0]) return null;
+    const i = p.findIndex((x) => x[0] >= semana);
+    if (p[i][0] === semana) return { min: p[i][1], max: p[i][2] };
+    const a = p[i - 1], b = p[i], f = (semana - a[0]) / (b[0] - a[0]);
+    return { min: a[1] + (b[1] - a[1]) * f, max: a[2] + (b[2] - a[2]) * f };
+  }
+
+  // Mortes em 3 dias. 10% em até 72 horas é caso suspeito para o Ministério da Agricultura.
+  function mortes72h(S, local, dia) {
+    const ini = somaDias(dia, -2), lote = loteEm(S, local, dia);
+    if (!lote) return 0;
+    const desde = ini < lote.inicio ? lote.inicio : ini, aves = calcular(S, local, desde).aves;
+    let m = 0;
+    for (let d = desde; d <= dia; d = somaDias(d, 1)) m += registro(S, local, d)?.mortas || 0;
+    return aves > 0 ? (m / aves) * 100 : 0;
+  }
+
+  // Carência: dias em que os ovos não podem ser vendidos por causa de um tratamento.
+  const fimCarencia = (t) => t.carencia > 0 ? somaDias(t.fim || t.inicio, t.carencia) : null;
+  function carencia(S, local, dia) {
+    let ate = null;
+    for (const t of S.trat) { const f = fimCarencia(t); if (f && t.locais.includes(local) && t.inicio <= dia && dia <= f && (!ate || f > ate)) ate = f; }
+    return ate;
+  }
+
+  // Avisos de um galinheiro no dia. Nível 3 é emergência, 2 é urgente, 1 é atenção.
+  function avisos(S, local, dia) {
+    const L = { ...LIMITES, ...(S.cfg.limites || {}) }, c = calcular(S, local, dia), a = [];
+    if (!c.lote || !c.r) return a;
+    const add = (nivel, tipo, texto) => a.push({ local, nivel, tipo, texto });
+    const m72 = mortes72h(S, local, dia);
+    if (m72 >= 10) add(3, "emergencia", `${fmt(m72, 1)}% das aves morreram em 3 dias. Avise a IDARON agora: 0800 643 4337`);
+    if (c.mortalidade >= L.mortalidade && c.r.mortas > 1) {
+      add(c.mortalidade >= L.mortalidade * 3 ? 2 : 1, "mortes", `${fmt(c.r.mortas)} aves mortas no dia (${fmt(c.mortalidade, 2)}%)`);
+    }
+    const mp = media(S, local, dia, "postura");
+    // No começo da postura a produção muda rápido; queda ainda assim é aviso.
+    if (c.postura != null && mp != null && mp - c.postura >= L.queda) {
+      add(mp - c.postura >= L.queda * 2 ? 2 : 1, "postura", `Postura caiu de ${fmt(mp, 1)}% para ${fmt(c.postura, 1)}%`);
+    }
+    const mr = media(S, local, dia, "gramas");
+    if (c.gramas != null && mr) {
+      const dif = (c.gramas / mr - 1) * 100;
+      if (Math.abs(dif) >= L.racao) add(1, dif < 0 ? "racaoMenos" : "racaoMais", `Ração ${dif < 0 ? "caiu" : "subiu"} ${fmt(Math.abs(dif))}%: ${fmt(c.gramas)} g por ave`);
+    }
+    const ma = media(S, local, dia, "ml");
+    if (c.ml != null && ma) {
+      const dif = (c.ml / ma - 1) * 100;
+      if (Math.abs(dif) >= L.agua) add(1, dif < 0 ? "aguaMenos" : "aguaMais", `Água ${dif < 0 ? "caiu" : "subiu"} ${fmt(Math.abs(dif))}%: ${fmt(c.ml)} ml por ave`);
+    }
+    if (c.ruins >= L.ruins) add(1, "ruins", `${fmt(c.ruins, 1)}% dos ovos saíram sujos`);
+    if (c.r.tmax >= L.calor) add(c.r.tmax >= 38 ? 2 : 1, "calor", `Calor: chegou a ${fmt(c.r.tmax, c.r.tmax % 1 ? 1 : 0)} °C`);
+    const e = esperado(c.lote.linhagem, c.semana);
+    if (e && c.semana >= 22 && c.postura != null && e.min - c.postura >= L.curva && !a.some((x) => x.tipo === "postura")) {
+      add(1, "guia", `Postura de ${fmt(c.postura, 1)}%, abaixo do guia para ${c.semana} semanas (${fmt(e.min)}% a ${fmt(e.max)}%)`);
+    }
+    return a;
+  }
+
+  // O que conferir no galinheiro, do mais provável e rápido para o mais demorado.
+  // São regras simples: junta os avisos do dia e põe na frente a causa que explica mais coisas.
+  const CONFERIR = {
+    agua: "Água: veja se chega até o fim de todas as linhas e se há bico entupido ou vazando.",
+    vazamento: "Água: procure vazamento e veja se as fezes estão moles.",
+    calor: "Calor: confira ventiladores, cortinas e nebulização. Deixe água fresca e dê a ração nas horas mais frescas.",
+    racao: "Ração: veja se faltou no comedouro, se mudou a fórmula ou se há cheiro de mofo ou umidade.",
+    sobra: "Ração: confira a pesagem e procure ração caindo fora do comedouro.",
+    luz: "Luz: veja se queimou lâmpada, faltou energia ou o relógio das luzes desregulou.",
+    praga: "Ácaro e piolho: olhe as penas perto da cloaca de algumas aves e as frestas das gaiolas.",
+    idade: "Idade: lote velho ou em muda de penas bota menos. Compare com a idade do lote.",
+    sinais: "Aves: procure aves quietas, com falta de ar, diarreia ou crista roxa. Separe as mortas e anote em que parte estavam.",
+    sujos: "Olhe o monte dos sujos: se é sujeira, limpe o aparador e as gaiolas e veja se as fezes estão moles.",
+    batida: "Se é ovo trincado: procure batida no aparador e na coleta, e colha mais vezes por dia.",
+    casca: "Se é casca fina ou torta: pode ser calor, falta de cálcio, idade ou doença. Mostre alguns ao veterinário.",
+    vet: "Chame o veterinário hoje e conte estes números.",
+    idaron: "Avise a IDARON (0800 643 4337), isole o galinheiro e não mexa nas aves mortas.",
+  };
+  function conferir(S, local, dia) {
+    const av = avisos(S, local, dia), t = new Set(av.map((a) => a.tipo)), p = [];
+    if (!av.length) return [];
+    const por = (...x) => { for (const y of x) if (!p.includes(y)) p.push(y); };
+    if (t.has("emergencia")) por("idaron", "vet");
+    if (t.has("mortes")) por("sinais");
+    if (t.has("aguaMenos")) por("agua");
+    if (t.has("calor")) por("calor");
+    if (t.has("racaoMenos")) por("agua", "racao");
+    if (t.has("aguaMais")) por("vazamento", "calor");
+    if (t.has("racaoMais")) por("sobra");
+    if (t.has("postura")) por("agua", "racao", "luz", "calor", "praga");
+    if (t.has("guia")) por("idade", "praga", "racao", "luz");
+    if (t.has("ruins")) por("sujos", "batida", "casca");
+    if (av.some((a) => a.nivel >= 2)) por("vet");
+    return p.map((x) => CONFERIR[x]);
+  }
+
+  // Totais do dia. A postura usa só os galinheiros que já lançaram ovos.
+  // "leve" pula os avisos, que são a parte demorada. Serve para gráficos e planilhas.
+  function resumo(S, dia, leve, locais = GALINHEIROS) {
+    const t = { dia, ovos: 0, ruins: 0, mortas: 0, racao: 0, aves: 0, comLote: 0, lancados: 0, faltam: [], avisos: [] };
+    let avesOvos = 0, avesRacao = 0, racaoOvos = 0, ovosRacao = 0;
+    for (const g of locais) {
+      const c = calcular(S, g, dia);
+      if (!c.lote) continue;
+      t.comLote++; t.aves += c.aves;
+      if (!c.r) { t.faltam.push(g); continue; }
+      t.lancados++;
+      t.ovos += c.r.ovos || 0; t.ruins += c.r.sujos || 0; t.mortas += c.r.mortas || 0; t.racao += c.r.racao || 0;
+      if (c.r.ovos != null) avesOvos += c.aves;
+      if (c.r.racao != null) avesRacao += c.aves;
+      if (c.r.racao != null && c.r.ovos) { racaoOvos += c.r.racao; ovosRacao += c.r.ovos; }
+      if (!leve) t.avisos.push(...avisos(S, g, dia));
+    }
+    if (!leve) for (const p of PINTEIROS) t.avisos.push(...avisos(S, p, dia));
+    if (t.ovos) t.ruinsPct = (t.ruins / t.ovos) * 100;
+    if (avesOvos) t.postura = (t.ovos / avesOvos) * 100;
+    if (avesRacao) t.gramas = (t.racao * 1000) / avesRacao;
+    if (ovosRacao) t.conversao = racaoOvos / (ovosRacao / 12);
+    if (t.conversao && S.cfg.precoRacao) t.custoDuzia = t.conversao * S.cfg.precoRacao;
+    t.avisos.sort((a, b) => b.nivel - a.nivel);
+    return t;
+  }
+
+  function mediaGranja(S, dia, campo) {
+    const v = [];
+    for (let i = 1; i <= 7; i++) { const n = resumo(S, somaDias(dia, -i), true)[campo]; if (n != null) v.push(n); }
+    return v.length >= 3 ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  }
+
+  function ultimoDia(S, hoje) {
+    let u = null;
+    for (const g of GALINHEIROS) for (const [d, r] of Object.entries(S.dias[g] || {})) if (r && d <= hoje && (!u || d > u)) u = d;
+    return u;
+  }
+
+  // Uma medida por dia, para o gráfico. "local" pode ser "granja" ou uma lista de galinheiros.
+  function serie(S, local, fim, n, medida) {
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const dia = somaDias(fim, i - n + 1), g = local === "granja" || Array.isArray(local), c = g ? resumo(S, dia, true, g && local !== "granja" ? local : undefined) : calcular(S, local, dia), tem = g ? c.lancados : c.r;
+      const v = !tem ? null : { postura: c.postura, caixas: g ? c.ovos / CAIXA : c.r.ovos == null ? null : c.r.ovos / CAIXA, sujos: g ? c.ruinsPct : c.ruins, mortas: g ? c.mortas : c.r.mortas, gramas: c.gramas }[medida];
+      if (v != null) pts.push({ i, dia, v });
+    }
+    return pts;
+  }
+
+  // Escala do gráfico: começo, fim e passo em números redondos.
+  function escala(ys, vaoMinimo, doZero) {
+    const alto = Math.max(...ys), baixo = doZero ? 0 : Math.min(...ys), vao = Math.max(alto - baixo, vaoMinimo);
+    const passo = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((p) => vao / p <= 4) || 10000, a = Math.max(0, Math.floor(baixo / passo) * passo);
+    return { a, b: Math.max(a + passo * 2, Math.ceil(alto / passo) * passo), passo };
+  }
+
+  const somaTipos = (o) => TIPOS.reduce((s, t) => s + ((o && o[t.id]) || 0), 0);
+  function estoque(S) {
+    const e = {};
+    for (const t of TIPOS) {
+      e[t.id] = (S.cfg.estoqueInicial || {})[t.id] || 0;
+      for (const d of Object.values(S.emb)) if (d) e[t.id] += d[t.id] || 0;
+      for (const c of S.cargas) e[t.id] -= c[t.id] || 0;
+    }
+    return e;
+  }
+
+  // Ração: o que havia na contagem, mais o que chegou, menos o que foi lançado nos galinheiros.
+  function racao(S, hoje) {
+    const ini = S.cfg.racaoInicial;
+    if (!ini) return null;
+    let kg = ini.kg, recente = 0;
+    for (const c of S.rac) if (c.data >= ini.data) kg += c.kg;
+    const dias = new Set();
+    for (const l of LOCAIS) for (const [d, r] of Object.entries(S.dias[l] || {})) {
+      if (!r?.racao || d < ini.data) continue;
+      kg -= r.racao;
+      if (d > somaDias(hoje, -8) && d < hoje) { recente += r.racao; dias.add(d); }
+    }
+    const porDia = dias.size ? recente / dias.size : null;
+    return { kg, porDia, dias: porDia ? Math.floor(kg / porDia) : null };
+  }
+
+  // Compara os galinheiros em um período, do pior para o melhor.
+  function periodo(S, fim, n) {
+    const linhas = [], { precoCaixa: pc, precoSujo: ps, precoRacao: pr } = S.cfg;
+    for (const l of GALINHEIROS) {
+      const x = { local: l, ovos: 0, ruins: 0, mortas: 0, racao: 0, dias: 0, avesDia: 0, avesRacao: 0 };
+      let racaoKg = 0, ovosRacao = 0, sujosRacao = 0, ovosRuins = 0;
+      for (let i = 0; i < n; i++) {
+        const c = calcular(S, l, somaDias(fim, -i));
+        if (!c.lote || !c.r) continue;
+        x.dias++; x.mortas += c.r.mortas || 0; x.aves ??= c.aves;
+        if (c.r.ovos != null) { x.ovos += c.r.ovos; x.avesDia += c.aves; }
+        if (c.r.racao != null) { x.racao += c.r.racao; x.avesRacao += c.aves; }
+        if (c.ruins != null) { x.ruins += c.r.sujos; ovosRuins += c.r.ovos; }
+        if (c.conversao) { racaoKg += c.r.racao; ovosRacao += c.r.ovos; sujosRacao += c.r.sujos || 0; }
+      }
+      if (!x.dias) continue;
+      x.postura = x.avesDia ? (x.ovos / x.avesDia) * 100 : null;
+      x.ruinsPct = ovosRuins ? (x.ruins / ovosRuins) * 100 : null;
+      x.conversao = ovosRacao ? racaoKg / (ovosRacao / 12) : null;
+      // Dinheiro só nos dias que têm ovos e ração lançados, para a conta não ficar torta.
+      if (ovosRacao && pc && pr) {
+        x.venda = ((ovosRacao - sujosRacao) * pc + sujosRacao * (ps || 0)) / CAIXA;
+        x.custo = racaoKg * pr; x.sobra = x.venda - x.custo;
+      }
+      linhas.push(x);
+    }
+    return linhas.sort((a, b) => (a.postura ?? 999) - (b.postura ?? 999));
+  }
+
+  // Tudo o que pede atenção, em uma lista só. "ir" é a tela que resolve.
+  function pendencias(S, dia, hoje) {
+    const p = [], t = resumo(S, dia);
+    for (const a of t.avisos) p.push({ ...a, ir: "g-" + a.local });
+    // Queda em vários ao mesmo tempo costuma ter uma causa só, fora do galinheiro.
+    const juntos = t.avisos.filter((a) => a.tipo === "postura").map((a) => a.local);
+    if (juntos.length >= 3) p.push({ local: "", nivel: 2, texto: `A postura caiu em ${juntos.length} galinheiros no mesmo dia (${juntos.join(", ")}). Procure algo em comum: ração, água, energia ou calor`, ir: "relatorio" });
+    for (const o of S.oco) if (!o.resolvido) p.push({ local: o.local, nivel: o.urgencia, texto: `${o.tipo}: ${o.texto || "sem descrição"}`, ir: "problemas" });
+    for (const l of LOCAIS) { const f = carencia(S, l, hoje); if (f) p.push({ local: l, nivel: 2, texto: `Não vender os ovos até ${br(f)} (carência)`, ir: "tratamentos" }); }
+    for (const x of S.tar) if (!x.feito && x.data <= hoje) { const n = diasEntre(x.data, hoje); p.push({ local: x.local, nivel: n > 7 ? 2 : 1, texto: x.titulo + (n ? `, atrasado ${n} dia${n > 1 ? "s" : ""}` : ", para hoje"), ir: "tarefas" }); }
+    const r = racao(S, hoje);
+    if (r?.dias != null && r.dias <= 5) p.push({ local: "", nivel: r.dias <= 2 ? 2 : 1, texto: r.kg <= 0 ? "Pela conta, a ração acabou. Confira o estoque" : r.dias < 1 ? "Pela conta, a ração acaba hoje" : `Ração para mais ${r.dias} dia${r.dias === 1 ? "" : "s"}`, ir: "racao" });
+    return p.sort((a, b) => b.nivel - a.nivel);
+  }
+
+  const br = (s) => s.split("-").reverse().join("/");
+
+  function textoResumo(S, dia) {
+    const t = resumo(S, dia), l = [`*Granja, ${br(dia)}*`, `Ovos: ${fmt(t.ovos)} (${caixas(t.ovos)})`];
+    if (t.postura != null) l.push(`Postura: ${fmt(t.postura, 1)}%`);
+    l.push(`Sujos: ${fmt(t.ruins)}${t.ruinsPct != null ? ` (${fmt(t.ruinsPct, 1)}%)` : ""}`, `Aves mortas: ${fmt(t.mortas)}`);
+    if (t.gramas != null) l.push(`Ração: ${fmt(t.racao)} kg (${fmt(t.gramas)} g por ave)`);
+    if (t.custoDuzia) l.push(`Custo de ração por dúzia: R$ ${fmt(t.custoDuzia, 2)}`);
+    l.push(`Lançados: ${t.lancados} de ${t.comLote} galinheiros`);
+    if (t.faltam.length) l.push(`Faltam: ${t.faltam.join(", ")}`);
+    if (t.avisos.length) l.push("", "*Atenção*", ...t.avisos.map((a) => `${a.local}: ${a.texto}`));
+    return l.join("\n");
+  }
+
+  // Dados inventados para mostrar o sistema funcionando. Nunca são gravados.
+  function exemplo(hoje) {
+    let semente = 7;
+    const sorte = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
+    const S = { lotes: [], dias: {}, emb: {}, cargas: [], oco: [], trat: [], tar: [], rac: [], vis: [], cfg: { precoRacao: 1.9, precoCaixa: 190, precoSujo: 90, racaoInicial: { kg: 82000, data: somaDias(hoje, -45) }, estoqueInicial: { extra: 36000, grande: 54000, medio: 14400, jumbo: 7200, industrial: 3600 } } };
+    const inicio = somaDias(hoje, -45);
+    GALINHEIROS.forEach((g, i) => {
+      const semanas = 26 + ((i * 11) % 50), linhagem = i % 3 ? "vermelha" : "branca";
+      const lote = { id: "ex" + g, local: g, aves: 3200 + Math.round(sorte() * 600), nasc: somaDias(inicio, -semanas * 7), inicio, linhagem };
+      S.lotes.push(lote); S.dias[g] = {};
+      let aves = lote.aves;
+      for (let k = 0; k <= 45; k++) {
+        const d = somaDias(inicio, k), e = esperado(linhagem, Math.floor(diasEntre(lote.nasc, d) / 7));
+        let p = (e.min + e.max) / 2 - 1.5 + (sorte() - 0.5) * 1.6, m = sorte() < 0.55 ? 0 : sorte() < 0.8 ? 1 : 2, gr = 111 + (sorte() - 0.5) * 5, ru = 0.036 * (0.8 + sorte() * 0.4);
+        if (g === "B4" && k > 42) { p -= (k - 42) * 4; m = 3 + (k - 42) * 3; gr -= (k - 42) * 5; }
+        if (g === "A7" && k === 45) ru = 0.075;
+        if (k === 45 && (g === "C1" || g === "C2")) continue;
+        const total = Math.round((aves * p) / 100);
+        S.dias[g][d] = { ovos: total, sujos: Math.round(total * ru), tmax: Math.round(29 + sorte() * 2), tmin: Math.round(22 + sorte() * 2), mortas: m, racao: Math.round((aves * gr) / 1000), agua: Math.round((aves * gr * 1.9) / 1000) };
+        aves -= m;
+      }
+    });
+    PINTEIROS.slice(0, 2).forEach((p, i) => {
+      S.lotes.push({ id: "ex" + p, local: p, aves: 3600, nasc: somaDias(hoje, -(30 + i * 40)), inicio: somaDias(hoje, -20), linhagem: "vermelha" });
+      S.dias[p] = {};
+      for (let k = 0; k <= 20; k++) S.dias[p][somaDias(hoje, k - 20)] = { mortas: sorte() < 0.8 ? 0 : 1, racao: Math.round(3.6 * (32 + i * 28 + k * 0.6)) };
+    });
+    for (let k = 0; k < 14; k++) {
+      const d = somaDias(hoje, k - 14), dia = resumo(S, d, true), limpos = dia.ovos - dia.ruins, pt = [0.12, 0.4, 0.35, 0.13], o = {};
+      TIPOS.forEach((t, i) => { o[t.id] = Math.floor((t.id === "industrial" ? dia.ruins : limpos * pt[i]) / BANDEJA) * BANDEJA; });
+      o.perda = dia.ovos - somaTipos(o); S.emb[d] = o;
+      const f = [["Porto Velho", "Mercado exemplo 1"], ["Ariquemes", "Distribuidora exemplo"], ["Cacoal", "Mercado exemplo 2"], ["Vilhena", "Padaria exemplo"]][k % 4];
+      const c = { id: "ex" + k, data: d, cidade: f[0], cliente: f[1], caminhao: "Caminhão " + ((k % 3) + 1), pago: k < 11 };
+      TIPOS.forEach((t) => { c[t.id] = Math.floor((o[t.id] * 0.98) / CAIXA) * CAIXA; });
+      c.valor = Math.round((somaTipos(c) / CAIXA) * 190); S.cargas.push(c);
+    }
+    for (let k = 40; k > 0; k -= 5) S.rac.push({ id: "ex" + k, data: somaDias(hoje, -k), kg: k === 5 ? 34000 : 39500, valor: 74000, fornecedor: "Fábrica exemplo" });
+    S.oco.push({ id: "ex1", local: "B4", tipo: "Aves doentes", urgencia: 2, texto: "Aves quietas e com a crista pálida no fundo", data: somaDias(hoje, -1) },
+      { id: "ex2", local: "A2", tipo: "Água", urgencia: 1, texto: "Bebedouro pingando na terceira fila", data: somaDias(hoje, -2) },
+      { id: "ex3", local: "B7", tipo: "Equipamento", urgencia: 1, texto: "Ventilador fazendo barulho", data: somaDias(hoje, -9), resolvido: somaDias(hoje, -7), solucao: "Trocado o rolamento" });
+    S.trat.push({ id: "ex1", locais: ["A5"], tipo: "Remédio", produto: "Produto exemplo", inicio: somaDias(hoje, -4), fim: somaDias(hoje, -1), carencia: 5, responsavel: "Veterinária exemplo" },
+      { id: "ex2", locais: ["P1"], tipo: "Vacina", produto: "Vacina exemplo", inicio: somaDias(hoje, -12), fim: somaDias(hoje, -12), carencia: 0 });
+    S.tar.push({ id: "ex1", titulo: "Conferir iscas de rato", local: "", data: hoje, repete: 15 }, { id: "ex2", titulo: "Procurar ácaro e piolho", local: "B9", data: somaDias(hoje, 3), repete: 30 });
+    S.vis.push({ id: "ex1", data: somaDias(hoje, -5), nome: "Entrega de ração (exemplo)", placa: "ABC1D23", origem: "Presidente Médici", motivo: "Ração" });
+    return S;
+  }
+
+  const G = { BLOCOS, LOCAIS, GALINHEIROS, PINTEIROS, TIPOS, TRATOS, PROBLEMAS, serie, escala, conferir, mortes72h, fimCarencia, carencia, racao, periodo, pendencias, LIMITES, CURVAS, BANDEJA, CAIXA, iso, somaDias, diasEntre, numero, fmt, caixas, loteEm, registro, calcular, media, esperado, avisos, resumo, mediaGranja, ultimoDia, somaTipos, estoque, br, textoResumo, exemplo };
+  if (typeof module !== "undefined") module.exports = G; else raiz.Granja = G;
+})(this);
