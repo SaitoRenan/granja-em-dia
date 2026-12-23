@@ -1,37 +1,52 @@
 # Granja em dia
 
-Sistema web para o dia a dia de uma granja de ovos: lançamento por galinheiro, avisos, tratamentos com carência, estoque, relatório, Excel e foto para compartilhar. Instala no celular e funciona sem sinal.
+**Farm management web app for an egg farm with about 70,000 hens.** Built for a real family farm in Rondônia, Brazil, where the daily control is still very manual.
 
-## Como é feito
-- `public/`: as telas, em JavaScript puro, sem etapa de montagem.
-  - `logica.js`: as contas. `dados.js`: gravação, fila sem internet e login. `telas.js`: desenha. `app.js`: botões e formulários. `foto.js` e `planilha.js`: PNG e Excel. `sw.js`: abre sem internet.
-- `src/servidor.mjs`: API no Cloudflare Workers, com banco D1 (SQLite).
+[Leia em português](README.pt-BR.md)
 
-## Contas
-- **Dono:** vê e muda tudo, cria as pessoas.
-- **Funcionário:** lança e anota. O servidor não envia a ele preços, cargas nem compras.
-- A senha não sai do aparelho: ele envia uma chave derivada (PBKDF2, 310 mil voltas) e o servidor guarda só o resumo dela.
-- Toda mudança fica no histórico, com quem fez e o que era antes.
+![Dashboard on a computer](docs/computador.png)
 
-## Rodar no computador
+| Today | Data entry | One shed | Report |
+|---|---|---|---|
+| ![](docs/celular-hoje.png) | ![](docs/celular-lancar.png) | ![](docs/celular-galinheiro.png) | ![](docs/celular-relatorio.png) |
+
+*Screenshots use made-up data.*
+
+## The problem
+Twenty laying sheds, each with its own numbers every day: boxes of eggs, deaths, feed. Trouble such as a broken water line can show up in those numbers, but only if someone puts them side by side and compares them with the days before.
+
+## What it does
+- **Daily entry** for each shed, or all sheds at once, with a printable sheet that matches the screen.
+- **Alerts** for drops in laying, deaths, feed, water and heat, with a checklist of what to look at first.
+- **Withdrawal periods:** after a treatment, it warns which sheds' eggs can't be sold and until when.
+- **Stock** of eggs and feed, truck loads, tasks and visitor log.
+- **Reports** comparing sheds, including money left after feed cost.
+- **Sharing:** draws a PNG summary for WhatsApp and exports a real `.xlsx` workbook, both made in the browser.
+- **Works offline** and installs on the phone (PWA).
+
+## Interesting parts
+- **No false alarms when counting by the box.** A shed fills about 8 boxes of 360 eggs a day and the leftovers go to the next day, so one day's rate can swing 12 points for no reason. The alert rule compares 3-day and 7-day sums and only fires above the counting error. There is a test for it.
+- **Offline queue.** Entries are saved on the device and sent when the signal is back. The client then asks only for what changed since its last version.
+- **Permissions on the server.** Employees never receive prices or sales, not even hidden in the response.
+- **Passwords never leave the device.** The browser derives a key with PBKDF2 (310,000 rounds) and the server stores only a hash of it. Login attempts are limited.
+- **History.** Every change records who made it and what was there before.
+- **No dependencies at runtime.** Even the Excel file is written by hand: XML plus a small ZIP writer.
+
+## Stack
+JavaScript (no framework), HTML and CSS · Cloudflare Workers · D1 (SQLite) · Service Worker · Node test runner and Playwright
+
+```
+public/   screens, calculations, offline queue, PNG and Excel
+src/      API: login, permissions, saving, history
+teste/    calculation, API and two-device browser tests
+```
+
+## Run it
 ```
 npm install
-npm run dev
+npm run dev      # http://localhost:8787, the first account becomes the owner
+npm test
 ```
-Abra http://localhost:8787. A primeira conta criada é a do dono.
 
-## Testar
-```
-npm test                              # contas
-node --test teste/servidor.test.js    # API, com o "npm run dev" ligado e o banco vazio
-node teste/telas.js                   # telas, precisa do Playwright e do banco vazio
-```
-Para esvaziar o banco local, apague a pasta `.wrangler`.
-
-## Publicar
-No Cloudflare: Workers & Pages, Create application, GitHub, escolher este repositório, Save and Deploy. O nome do Worker precisa ser `granja-em-dia`. O banco é criado sozinho na primeira vez.
-
-**Logo depois de publicar, abra o endereço e crie a conta do dono**, porque a primeira pessoa que abrir é quem vira dona.
-
-## Se o único dono esquecer a senha
-No Cloudflare, abra o banco D1, aba Console, e rode `DELETE FROM usuarios`. Os dados da granja ficam. Abra o endereço e crie a conta de dono de novo.
+## How it was made
+Designed by [Renan Saito](https://github.com/SaitoRenan), who works on the farm: the problem, the rules, the workflow and the decisions about what to keep and what to cut. The code was written with Claude, an AI assistant, over several rounds of use and feedback.
