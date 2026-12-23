@@ -58,18 +58,17 @@
   // Todos os dados do sistema, uma aba para cada assunto.
   function abas(S, hoje) {
     const dias = [...new Set(Object.values(S.dias).flatMap((x) => Object.keys(x).filter((d) => x[d])))].sort(), cx = (n) => n == null ? null : n / G.CAIXA, sim = (x) => x ? "Sim" : "Não";
-    const tipos = G.TIPOS.map((t) => [t.nome + " (cx)", 12, 4]), porTipo = (o) => G.TIPOS.map((t) => cx(o[t.id] || 0)), P = (n) => G.periodo(S, hoje, n);
+    const tipos = G.TIPOS.map((t) => [t.nome + " (caixas)", 12, 4]), porTipo = (o) => G.TIPOS.map((t) => cx(o[t.id] || 0)), P = (n) => G.periodo(S, hoje, n);
     return [
-      { nome: "Granja por dia", colunas: [["Dia", 12, 2], ["Galinheiros lançados", 12, 3], ["Aves", 10, 3], ["Ovos", 10, 3], ["Caixas", 10, 4], ["Postura %", 10, 4], ["Sujos", 12, 3], ["Sujos %", 10, 4], ["Aves mortas", 10, 3], ["Ração kg", 11, 3], ["Ração g por ave", 11, 4], ["Ração kg por dúzia", 11, 8]],
-        linhas: dias.map((d) => { const t = G.resumo(S, d, true); return [d, t.lancados, t.aves, t.ovos, cx(t.ovos), t.postura, t.ruins, t.ruinsPct, t.mortas, t.racao, t.gramas, t.conversao]; }) },
-      { nome: "Por galinheiro", colunas: [["Dia", 12, 2], ["Local", 8], ["Aves", 9, 3], ["Semana de vida", 10, 3], ["Ovos", 9, 3], ["Caixas", 9, 4], ["Postura %", 10, 4], ["Sujos", 12, 3], ["Sujos %", 9, 4], ["Aves mortas", 9, 3], ["Aves retiradas", 9, 3], ["Ração kg", 10, 4], ["Ração g por ave", 10, 4], ["Água L", 9, 3], ["Temp. máx.", 9, 4], ["Temp. mín.", 9, 4], ["Peso do ovo g", 10, 4], ["Observação", 40]],
-        linhas: dias.flatMap((d) => G.LOCAIS.map((l) => G.calcular(S, l, d)).filter((c) => c.r).map((c) => [d, c.local, c.aves, c.semana, c.r.ovos, cx(c.r.ovos), c.postura, c.r.sujos, c.ruins, c.r.mortas, c.r.retiradas, c.r.racao, c.gramas, c.r.agua, c.r.tmax, c.r.tmin, c.r.pesoOvo, c.r.obs])) },
+      { nome: "Granja por dia", colunas: [["Dia", 12, 2], ["Galinheiros lançados", 12, 3], ["Aves", 10, 3], ["Comercial (caixas)", 11, 4], ["Sujos (caixas)", 10, 4], ["Postura %", 10, 4], ["Sujos %", 10, 4], ["Aves mortas", 10, 3], ["Ração kg", 11, 3], ["Ração g por ave", 11, 4], ["Ração kg por dúzia", 11, 8]],
+        linhas: dias.map((d) => { const t = G.resumo(S, d, true); return [d, t.lancados, t.aves, cx(t.ovos - t.ruins), cx(t.ruins), t.postura, t.ruinsPct, t.mortas, t.racao, t.gramas, t.conversao]; }) },
+      { nome: "Por galinheiro", colunas: [["Dia", 12, 2], ["Local", 8], ["Aves", 9, 3], ["Semana de vida", 10, 3], ["Comercial (caixas)", 11, 4], ["Sujos (caixas)", 10, 4], ["Total de ovos", 9, 3], ["Postura % (3 dias)", 10, 4], ["Aves mortas", 9, 3], ["Aves retiradas", 9, 3], ["Ração kg", 10, 4], ["Ração g por ave", 10, 4], ["Água L", 9, 3], ["Temp. máx.", 9, 4], ["Temp. mín.", 9, 4], ["Peso do ovo g", 10, 4], ["Observação", 40]],
+        linhas: dias.flatMap((d) => G.LOCAIS.map((l) => G.calcular(S, l, d)).filter((c) => c.r).map((c) => [d, c.local, c.aves, c.semana, c.r.ovos != null ? cx(c.r.ovos - (c.r.sujos || 0)) : null, cx(c.r.sujos), c.r.ovos, G.tendencia(S, c.local, d)?.v, c.r.mortas, c.r.retiradas, c.r.racao, c.gramas, c.r.agua, c.r.tmax, c.r.tmin, c.r.pesoOvo, c.r.obs])) },
       { nome: "Comparação 30 dias", colunas: [["Local", 8], ["Dias lançados", 10, 3], ["Postura %", 10, 4], ["Caixas", 10, 4], ["Sujos %", 10, 4], ["Aves mortas", 10, 3], ["Ração kg", 11, 3], ["Venda estimada", 15, 5], ["Custo da ração", 15, 5], ["Sobra depois da ração", 15, 5]],
         linhas: P(30).map((x) => [x.local, x.dias, x.postura, cx(x.ovos), x.ruinsPct, x.mortas, x.racao, x.venda, x.custo, x.sobra]) },
       { nome: "Lotes", colunas: [["Local", 8], ["Aves no começo", 11, 3], ["Conta desde", 12, 2], ["Nascimento", 12, 2], ["Linhagem", 30], ["Encerrado em", 12, 2]], linhas: S.lotes.map((l) => [l.local, l.aves, l.inicio, l.nasc, G.CURVAS[l.linhagem]?.nome || "Outra", l.fim]) },
-      { nome: "Embalagem", colunas: [["Dia", 12, 2], ...tipos, ["Ovos perdidos", 10, 3]], linhas: Object.keys(S.emb).filter((d) => S.emb[d]).sort().map((d) => [d, ...porTipo(S.emb[d]), S.emb[d].perda]) },
       { nome: "Cargas", colunas: [["Dia", 12, 2], ["Cidade", 18], ["Cliente", 24], ["Caminhão", 14], ...tipos, ["Valor", 14, 5], ["Pago", 8]], linhas: S.cargas.map((c) => [c.data, c.cidade, c.cliente, c.caminhao, ...porTipo(c), c.valor, sim(c.pago)]) },
-      { nome: "Compras de ração", colunas: [["Dia", 12, 2], ["Quantidade kg", 12, 3], ["Valor", 14, 5], ["Fornecedor", 28]], linhas: S.rac.map((c) => [c.data, c.kg, c.valor, c.fornecedor]) },
+      { nome: "Entradas de ração", colunas: [["Dia", 12, 2], ["Quantidade kg", 12, 3], ["Custo", 14, 5], ["Fábrica ou fornecedor", 28]], linhas: S.rac.map((c) => [c.data, c.kg, c.valor, c.fornecedor]) },
       { nome: "Problemas", colunas: [["Dia", 12, 2], ["Local", 12], ["O que é", 20], ["Descrição", 50], ["Urgente", 9], ["Resolvido em", 12, 2], ["Solução", 40]], linhas: S.oco.map((o) => [o.data, o.local || "Granja", o.tipo, o.texto, sim(o.urgencia > 1), o.resolvido, o.solucao]) },
       { nome: "Tratamentos", colunas: [["Começo", 12, 2], ["Fim", 12, 2], ["Locais", 24], ["Tipo", 20], ["Produto", 28], ["Dose", 24], ["Lote do produto", 16], ["Carência (dias)", 10, 3], ["Não vender até", 12, 2], ["Responsável", 24]], linhas: S.trat.map((t) => [t.inicio, t.fim, t.locais.join(", "), t.tipo, t.produto, t.dose, t.lote, t.carencia, G.fimCarencia(t), t.responsavel]) },
       { nome: "Tarefas", colunas: [["Quando", 12, 2], ["Tarefa", 36], ["Local", 12], ["Repete a cada (dias)", 11, 3], ["Última vez", 12, 2], ["Feita em", 12, 2]], linhas: S.tar.map((t) => [t.data, t.titulo, t.local || "Granja", t.repete || null, t.ultimo, t.feito]) },
@@ -81,7 +80,7 @@
   function folha(S, hoje) {
     const com = G.LOCAIS.filter((l) => G.loteEm(S, l, hoje)), ls = com.length ? com : G.LOCAIS;
     return [{ nome: "Folha do dia", folha: "Dia ____/____/______          Quem anotou: ______________________________",
-      colunas: [["Local", 8, 7], ["Limpos: caixas", 12, 6], ["Limpos: bandejas", 12, 6], ["Sujos: bandejas", 12, 6], ["Aves mortas", 10, 6], ["Ração (kg)", 11, 6], ["Problema ou observação", 38, 6]], linhas: ls.map((l) => [l, l[0] === "P" ? "—" : "", l[0] === "P" ? "—" : "", l[0] === "P" ? "—" : "", "", "", ""]) }];
+      colunas: [["Local", 8, 7], ["Comercial (caixas)", 14, 6], ["Sujos (caixas)", 14, 6], ["Aves mortas", 10, 6], ["Ração (kg)", 11, 6], ["Problema ou observação", 44, 6]], linhas: ls.map((l) => [l, l[0] === "P" ? "—" : "", l[0] === "P" ? "—" : "", "", "", ""]) }];
   }
 
   // Texto separado por tabulação, para colar no Excel ou no Google Planilhas.

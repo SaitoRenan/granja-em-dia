@@ -6,7 +6,7 @@ let dono, func;
 test("ninguém entra sem conta, e só a primeira pessoa vira dona", async () => {
   a.deepEqual((await pedir("eu")).x, { novo: true });
   for (const r of ["dados", "usuarios", "historico"]) a.equal((await pedir(r)).s, 401);
-  a.equal((await pedir("gravar", { ops: [{ t: "emb", id: "2026-12-01", d: {} }] })).s, 401);
+  a.equal((await pedir("gravar", { ops: [{ t: "tar", id: "t1", d: {} }] })).s, 401);
   const r = await pedir("comecar", { nome: "Dono", usuario: "dono", sal, chave: hx("1") }); a.equal(r.s, 200); dono = r.c;
   a.match(r.h.get("set-cookie"), /HttpOnly; Secure; SameSite=Strict/);
   a.equal((await pedir("comecar", { nome: "Outro", usuario: "outro", sal, chave: hx("2") })).s, 403);
@@ -21,10 +21,10 @@ test("grava, lê só o que mudou e guarda o histórico", async () => {
   const h = (await pedir("historico", null, dono)).x; a.equal(h.length, 5); a.deepEqual([h[0].antes, h[0].depois, h[0].por], ['{"ovos":90}', null, "Dono"]);
 });
 test("recusa registro torto e não grava pela metade", async () => {
-  const ruim = async (op, s = 400) => a.equal((await pedir("gravar", { ops: [{ t: "emb", id: "2026-12-05", d: { extra: 1 } }, op] }, dono)).s, s);
-  await ruim({ t: "usuarios", id: "x", d: {} }); await ruim({ t: "dia", id: "Z9_2026-12-22", d: {} }); await ruim({ t: "oco", id: "a b", d: {} }); await ruim({ t: "oco", id: "a", d: [] }); await ruim({ t: "toString", id: "a", d: {} }); await ruim({ t: "oco", id: "a", d: { x: "y".repeat(9000) } }, 413);
-  a.equal((await pedir("gravar", { ops: Array(11).fill({ t: "emb", id: "2026-12-05", d: {} }) }, dono)).s, 400);
-  a.ok(!(await pedir("dados", null, dono)).x.docs.some((d) => d.t === "emb"));
+  const ruim = async (op, s = 400) => a.equal((await pedir("gravar", { ops: [{ t: "tar", id: "t5", d: { titulo: "x" } }, op] }, dono)).s, s);
+  await ruim({ t: "usuarios", id: "x", d: {} }); await ruim({ t: "dia", id: "Z9_2026-12-22", d: {} }); await ruim({ t: "oco", id: "a b", d: {} }); await ruim({ t: "oco", id: "a", d: [] }); await ruim({ t: "emb", id: "2026-12-05", d: {} }); await ruim({ t: "toString", id: "a", d: {} }); await ruim({ t: "oco", id: "a", d: { x: "y".repeat(9000) } }, 413);
+  a.equal((await pedir("gravar", { ops: Array(11).fill({ t: "tar", id: "t5", d: {} }) }, dono)).s, 400);
+  a.ok(!(await pedir("dados", null, dono)).x.docs.some((d) => d.t === "tar"));
   a.equal((await pedir("gravar", { ops: [] }, dono, { origin: "https://site-ruim.com" })).s, 403);
 });
 test("funcionário lança, mas não vê dinheiro nem mexe no que é do dono", async () => {

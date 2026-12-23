@@ -1,7 +1,7 @@
 // Desenha a foto (PNG) da granja ou de alguns galinheiros, para mandar no WhatsApp.
 {
 const G = Granja, { fmt } = G, W = 1080, M = 48;
-const COR = { gema: "#ffc629", tinta: "#2b1608", leve: "#6d5646", linha: "#e9dfd7", crista: "#c62419", telha: "#8a4a24", faixa: "#ffe6a3" };
+const COR = { gema: "#ffc629", tinta: "#2b1608", leve: "#6d5646", linha: "#e9dfd7", crista: "#c62419", telha: "#8a4a24", faixa: "#ffe6a3", chao: "#f6efe7", vazio: "#ece2d8" };
 const T = '"Barlow Semi Condensed",Barlow,system-ui,sans-serif', C = "Barlow,system-ui,sans-serif";
 const pc = (v) => v == null ? "–" : fmt(v, 1) + "%", rs = (v) => v == null ? "–" : `${v < 0 ? "−" : ""}R$ ${fmt(Math.abs(v))}`, curto = (d) => G.br(d).slice(0, 5);
 
@@ -23,7 +23,7 @@ function pintar(c, S, { locais, dias, fim, dinheiro, hoje, demo }) {
 
   // Números grandes, três por linha
   const g = razao("racao", "avesRacao", 1000), nums = [
-    [fmt(s("ovos") / 360, s("ovos") < 36000 ? 1 : 0), "caixas de ovos", `${fmt(s("ovos"))} ovos`], [pc(razao("ovos", "avesDia", 100)), "de postura", ""], [fmt(s("mortas")), "aves mortas", ""],
+    [fmt(s("ovos") / 360, s("ovos") % 360 ? 1 : 0), "caixas de ovos", `${fmt(s("ovos"))} ovos`], um && dias === 1 ? [pc(G.tendencia(S, um, fim)?.v), "de postura", "média de 3 dias"] : dias === 1 ? [pc(G.tendenciaGranja(S, fim, ls)), "de postura", "média de 3 dias"] : [pc(razao("ovos", "avesDia", 100)), "de postura", ""], [fmt(s("mortas")), "aves mortas", ""],
     [fmt(s("ruins") / 360, 1), "caixas de sujos", s("ovos") ? `${pc((s("ruins") / s("ovos")) * 100)} dos ovos` : ""], [fmt(s("racao")) + " kg", "de ração", g ? `${fmt(g)} g por ave` : ""], [fmt(ls.reduce((t, l) => t + (G.calcular(S, l, fim).aves || 0), 0)), "aves vivas", ""],
     ...(dinheiro && linhas.some((x) => x.sobra != null) ? [[rs(s("venda")), "valem os ovos", ""], [rs(s("custo")), "gastos com ração", ""], [rs(s("sobra")), "sobram depois da ração", ""]] : []),
   ], lc = (W - 2 * M) / 3;
@@ -34,19 +34,19 @@ function pintar(c, S, { locais, dias, fim, dinheiro, hoje, demo }) {
   if (!um) {
     const filas = toda ? [[G.BLOCOS[0].locais], [G.BLOCOS[1].locais], [G.BLOCOS[2].locais, G.BLOCOS[3].locais]] : [0, 9, 18].map((i) => [ls.slice(i, i + 9)]).filter((f) => f[0].length);
     const p = 24, cel = (W - 2 * M - 2 * p) / 9, alt = 138, h = filas.length * alt + 2 * p - 14, larg = toda ? W - 2 * M : Math.min(9, ls.length) * cel + 2 * p;
-    y += 14; c.fillStyle = COR.gema; c.beginPath(); c.roundRect(M, y, larg, h, 24); c.fill();
+    y += 14; c.fillStyle = COR.chao; c.beginPath(); c.roundRect(M, y, larg, h, 24); c.fill();
     filas.forEach((f, k) => {
       let x = M + p; const yy = y + p + k * alt;
       f.forEach((b, j) => { if (j) x += cel; for (const l of b) {
-        const k2 = G.calcular(S, l, fim), v = l[0] === "P" ? null : por[l], n = dias === 1 && k2.r ? Math.max(0, ...G.avisos(S, l, fim).map((a) => a.nivel)) : 0, tem = l[0] === "P" ? k2.r : v, letra = n ? "#fff" : COR.tinta;
+        const k2 = G.calcular(S, l, fim), v = l[0] === "P" ? null : por[l], n = dias === 1 && k2.r ? Math.max(0, ...G.avisos(S, l, fim).map((a) => a.nivel)) : 0, tem = l[0] === "P" ? k2.r : v, letra = n > 1 ? "#fff" : COR.tinta, p3 = v && (dias === 1 ? G.tendencia(S, l, fim)?.v : v.postura);
         c.globalAlpha = tem ? 1 : 0.45; c.fillStyle = COR.telha; c.beginPath(); c.moveTo(x + cel / 2, yy); c.lineTo(x + cel, yy + 34); c.lineTo(x, yy + 34); c.fill(); c.globalAlpha = 1;
-        c.fillStyle = n > 1 ? COR.crista : n ? COR.tinta : tem ? "#fff" : COR.faixa; c.fillRect(x + 5, yy + 34, cel - 10, 82);
+        c.fillStyle = n > 1 ? COR.crista : n ? COR.gema : tem ? "#fff" : COR.vazio; c.fillRect(x + 5, yy + 34, cel - 10, 82);
         txt(l + (n ? "!" : ""), x + cel / 2, yy + 71, { f: 34, n: 700, fam: T, a: "center", cor: letra });
-        txt(!k2.lote ? "–" : !tem ? "falta" : l[0] === "P" ? "ok" : v.postura != null ? fmt(v.postura) + "%" : "ok", x + cel / 2, yy + 104, { f: 27, a: "center", cor: letra });
+        txt(!k2.lote ? "–" : !tem ? "falta" : l[0] === "P" ? "ok" : p3 != null ? fmt(p3) + "%" : "ok", x + cel / 2, yy + 104, { f: 27, a: "center", cor: letra });
         x += cel;
       } });
     });
-    y += h + 38; txt(`O número é a postura.${dias === 1 ? " Com ! precisa de atenção, e em vermelho é urgente." : ""}`, M, y, { f: 25, cor: COR.leve }); y += 4;
+    y += h + 38; txt(`O número é a postura${dias === 1 ? ", na média de 3 dias. Amarelo pede atenção e vermelho é urgente." : "."}`, M, y, { f: 25, cor: COR.leve }); y += 4;
   }
 
   // Gráfico
@@ -64,8 +64,8 @@ function pintar(c, S, { locais, dias, fim, dinheiro, hoje, demo }) {
 
   // Tabela: um galinheiro mostra os dias; vários mostram um por linha
   const comS = !um && dinheiro && linhas.some((x) => x.sobra != null), cab = [um ? "Dia" : "Local", ...(um ? [] : ["Aves"]), "Caixas", "Sujos", "Postura", "Mortas", "Ração kg", ...(comS ? ["Sobra R$"] : [])], corpo = [];
-  if (um) for (let i = 0; i < Math.max(7, dias); i++) { const d = G.somaDias(fim, -i), k = G.calcular(S, um, d); if (k.r) corpo.push([curto(d), k.r.ovos != null ? fmt(k.r.ovos / 360, 1) : "–", pc(k.ruins), pc(k.postura), fmt(k.r.mortas), fmt(k.r.racao)]); }
-  else for (const l of ls) { const x = por[l]; corpo.push(x ? [l, fmt(x.aves), fmt(x.ovos / 360, 1), pc(x.ruinsPct), pc(x.postura), fmt(x.mortas), fmt(x.racao), ...(comS ? [x.sobra == null ? "–" : rs(x.sobra).replace("R$ ", "")] : [])] : [l, fmt(G.calcular(S, l, fim).aves), "", "falta lançar"]); }
+  if (um) for (let i = 0; i < Math.max(7, dias); i++) { const d = G.somaDias(fim, -i), k = G.calcular(S, um, d); if (k.r) corpo.push([curto(d), k.r.ovos != null ? fmt(k.r.ovos / 360, 1) : "–", k.r.sujos != null ? fmt(k.r.sujos / 360, 1) : "–", pc(G.tendencia(S, um, d)?.v), fmt(k.r.mortas), fmt(k.r.racao)]); }
+  else for (const l of ls) { const x = por[l]; corpo.push(x ? [l, fmt(x.aves), fmt(x.ovos / 360, 1), fmt(x.ruins / 360, 1), pc(dias === 1 ? G.tendencia(S, l, fim)?.v : x.postura), fmt(x.mortas), fmt(x.racao), ...(comS ? [x.sobra == null ? "–" : rs(x.sobra).replace("R$ ", "")] : [])] : [l, fmt(G.calcular(S, l, fim).aves), "", "falta lançar"]); }
   if (corpo.length) {
     titulo(um ? "Dia a dia" : "Cada galinheiro");
     const lx = (W - 2 * M - 90) / (cab.length - 1), px = (i) => i ? M + 90 + i * lx : M;

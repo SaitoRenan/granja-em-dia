@@ -11,10 +11,10 @@ function desenhar() {
   document.body.classList.toggle("fora", !!D.tela && !D.demo);
   if (D.tela && !D.demo) { $("tela").innerHTML = T.contas[D.tela](); sujo = false; situacao(); return; }
   const h = endereco(), foco = document.activeElement?.id;
-  $("m-ovos").href = T.dono() ? "#ovos" : "#embalagem";
+  $("m-ovos").hidden = !T.dono();
   $("tela").innerHTML = h.startsWith("g-") ? T.telaGalinheiro(h.slice(2)) : T.mapa[h][0]();
   const menu = h.startsWith("g-") ? "hoje" : T.mapa[h][1];
-  for (const a of document.querySelectorAll("#menu a")) a.hash === "#" + menu || (a.id === "m-ovos" && menu === "ovos") ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  for (const a of document.querySelectorAll("#menu a")) a.hash === "#" + menu ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   sujo = false; situacao(); T.graficos(); fazerFoto();
   if (foco) $(foco)?.focus({ preventScroll: true });
 }
@@ -55,25 +55,20 @@ function ler(id, rotulo, { inteiro = false, max = 1e7, min = 0 } = {}) {
 const I = { inteiro: true };
 function lerTipos(pre) {
   const o = {};
-  for (const t of G.TIPOS) {
-    o[t.id] = (ler(`${pre}-${t.id}-cx`, t.nome + ", caixas", { max: 1e5 }) || 0) * 360 + (ler(`${pre}-${t.id}-bd`, t.nome + ", bandejas", { max: 1e5 }) || 0) * 30;
-    if (!Number.isInteger(o[t.id])) throw new Erro(`Confira ${t.nome}: a conta não dá ovos inteiros.`);
-  }
+  for (const t of G.TIPOS) o[t.id] = Math.round((ler(`${pre}-${t.id}`, t.nome, { max: 1e5 }) || 0) * 360);
   return o;
 }
 // Junta os dois montes. ovos é o total do dia; sujos é a parte que não vai para a venda.
-function juntarOvos(d, limpos, sujos, onde = "") {
-  const soma = (v) => v.some((x) => x != null) ? (v[0] || 0) * 360 + (v[1] || 0) * 30 + (v[2] || 0) : null, l = soma(limpos), s = soma(sujos);
-  if ((l ?? 0) % 1 || (s ?? 0) % 1) throw new Erro(`Confira as caixas e bandejas${onde}: a conta não dá ovos inteiros.`);
-  if (s && l == null) throw new Erro(`Preencha também os ovos limpos${onde}. Se não houve, escreva 0.`);
-  if (l != null) d.ovos = l + (s || 0);
-  if (l != null && s != null) d.sujos = s;
+function juntarOvos(d, comercial, sujos, onde = "") {
+  if (sujos && comercial == null) throw new Erro(`Preencha também as caixas de comercial${onde}. Se não houve, escreva 0.`);
+  if (comercial == null) return;
+  d.ovos = Math.round(comercial * 360) + Math.round((sujos || 0) * 360);
+  if (sujos != null) d.sujos = Math.round(sujos * 360);
 }
 function lerDia() {
   const d = {}, p = est.lancarLocal[0] === "P";
   if (!p) {
-    const cx = ler("caixas", "Caixas", { max: 1000 }), bd = ler("bandejas", "Bandejas", { max: 10000 }), so = ler("soltos", "Soltos", I);
-    juntarOvos(d, [cx, bd, so], [ler("s-caixas", "Caixas de sujos", { max: 1000 }), ler("s-bandejas", "Bandejas de sujos", { max: 10000 }), ler("s-soltos", "Sujos soltos", I)]);
+juntarOvos(d, ler("caixas", "Comercial", { max: 100 }), ler("s-caixas", "Sujos", { max: 100 }));
   }
   d.mortas = ler("mortas", "Aves mortas", I); d.retiradas = ler("retiradas", "Aves retiradas", I);
   d.racao = ler("racao", "Ração"); d.agua = ler("agua", "Água");
@@ -84,7 +79,7 @@ function lerDia() {
 }
 // Procura número que não pode estar certo, para pegar erro de digitação.
 function estranho(d, aves, local) {
-  if (d.ovos > aves * 1.02) return `São ${fmt(d.ovos)} ovos para ${fmt(aves)} aves, mais de um por ave.`;
+  if (d.ovos > aves * 1.02 + G.degrau(d)) return `São ${fmt(d.ovos)} ovos para ${fmt(aves)} aves, mais de um por ave.`;
   if ((d.mortas || 0) + (d.retiradas || 0) > aves) return `Saíram mais aves do que as ${fmt(aves)} que havia.`;
   if (d.mortas > Math.max(20, aves * 0.02)) return `${fmt(d.mortas)} aves mortas em um dia é muito.`;
   const g = (d.racao * 1000) / aves;
@@ -92,10 +87,8 @@ function estranho(d, aves, local) {
   return "";
 }
 function conta() {
-  const n = (id) => { const v = $(id) ? G.numero($(id).value) : null; return Number.isFinite(v) ? v : 0; }, tem = ["caixas", "bandejas", "soltos"].some((x) => $(x)?.value.trim());
-  const aves = G.calcular(D.S, est.lancarLocal, est.lancarDia).aves, ruins = n("s-caixas") * 360 + n("s-bandejas") * 30 + n("s-soltos"), ovos = n("caixas") * 360 + n("bandejas") * 30 + n("soltos") + ruins, p = [];
-  if (tem) p.push(`<b>${fmt(ovos)} ovos, postura de ${fmt((ovos / aves) * 100, 1)}%.</b>`);
-  if (tem && ruins) p.push(`Sujos: ${fmt((ruins / ovos) * 100, 1)}%.`);
+  const n = (id) => { const v = $(id) ? G.numero($(id).value) : null; return Number.isFinite(v) ? v : 0; }, cx = n("caixas") + n("s-caixas"), aves = G.calcular(D.S, est.lancarLocal, est.lancarDia).aves, p = [];
+  if (cx) p.push(`<b>${fmt(cx, cx % 1 ? 1 : 0)} caixas</b>, ${fmt(Math.round(cx * 360))} ovos.`);
   if (n("racao")) p.push(`Ração: ${fmt((n("racao") * 1000) / aves)} g por ave.`);
   $("conta").className = "caixa"; $("conta").innerHTML = p.join(" ") || "Preencha os campos para ver o total.";
 }
@@ -103,7 +96,7 @@ function conta() {
 // ---------- Eventos ----------
 document.addEventListener("input", (e) => {
   const t = e.target;
-  if (t.type === "date" && ["painel-dia", "lancar-dia", "emb-dia"].includes(t.id)) return;
+  if (t.type === "date" && ["painel-dia", "lancar-dia"].includes(t.id)) return;
   if (["periodo", "medida", "foto-dias", "foto-l"].includes(t.name) || ["graf-local", "foto-din"].includes(t.id)) return;
   sujo = true; est.confirma = null;
   if (t.closest("#f-dia")) conta();
@@ -120,7 +113,6 @@ document.addEventListener("change", (e) => {
   if (!v || v > hoje()) return;
   if (id === "painel-dia") { est.dia = v; desenhar(); }
   if (id === "lancar-dia") { est.lancarDia = v; desenhar(); }
-  if (id === "emb-dia") { est.embDia = v; desenhar(); }
 });
 
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -150,7 +142,7 @@ const formularios = {
     for (const l of G.LOCAIS) {
       if (!$(`x-${l}-mo`)) continue;
       const n = (k, r, o) => ler(`x-${l}-${k}`, `${l}, ${r}`, o), d = {};
-      if (l[0] !== "P") juntarOvos(d, [n("cx", "caixas", { max: 1000 }), n("bd", "bandejas", { max: 10000 }), null], [null, n("sj", "sujos", { max: 10000 }), null], ` do ${l}`);
+      if (l[0] !== "P") juntarOvos(d, n("cx", "comercial", { max: 100 }), n("sj", "sujos", { max: 100 }), ` do ${l}`);
       d.mortas = n("mo", "mortas", I); d.racao = n("ra", "ração");
       for (const k in d) if (d[k] == null) delete d[k];
       if (!Object.keys(d).length) continue;
@@ -182,13 +174,13 @@ const formularios = {
     exigir(d.titulo && d.data, "Escreva a tarefa e o dia."); if (x?.ultimo) d.ultimo = x.ultimo;
     salvarItem("tar", d, "Tarefa marcada.");
   },
-  "f-emb"() {
-    const d = lerTipos("e"), dia = est.embDia, antes = D.S.emb[dia]; d.perda = ler("e-perda", "Ovos perdidos", I) || 0;
-    D.gravar({ t: "emb", dia, d }); desenhar(); nota("Embalagem salva.", () => D.gravar({ t: "emb", dia, d: antes }));
+  "f-ovos"() {
+    const data = v("w-data"), antes = D.S.cfg; exigir(data, "Escolha o dia da contagem."); exigir(v("w-comercial"), "Escreva as caixas de comercial. Se não há, escreva 0.");
+    D.gravar({ t: "cfg", d: { ...antes, ovosContados: { data, ...lerTipos("w") } } }); desenhar(); scrollTo(0, 0); nota("Contagem salva.", () => D.gravar({ t: "cfg", d: antes }));
   },
   "f-carga"() {
     const d = { data: v("c-data"), cidade: v("c-cidade"), cliente: v("c-cliente"), caminhao: v("c-caminhao"), ...lerTipos("c"), valor: ler("c-valor", "Valor", { max: 1e8 }) || 0, pago: $("c-pago").checked };
-    exigir(d.data, "Escolha o dia da carga."); exigir(G.somaTipos(d), "Diga quantas caixas ou bandejas saíram.");
+    exigir(d.data, "Escolha o dia da carga."); exigir(G.somaTipos(d), "Diga quantas caixas saíram.");
     salvarItem("cargas", d, "Carga salva.");
   },
   "f-rac"() {
@@ -219,7 +211,7 @@ const formularios = {
   "f-cfg"() {
     const limites = {};
     for (const [k, id, r] of [["queda", "m-queda", "Queda da postura"], ["mortalidade", "m-mortalidade", "Mortes no dia"], ["ruins", "m-ruins", "Ovos sujos"], ["racao", "m-variacao", "Mudança na ração"], ["agua", "m-agua", "Mudança na água"], ["calor", "m-calor", "Calor"], ["curva", "m-curva", "Postura abaixo do guia"]]) limites[k] = ler(id, r) || G.LIMITES[k];
-    const antes = D.S.cfg; D.gravar({ t: "cfg", d: { ...antes, precoRacao: ler("m-racao", "Preço da ração"), precoCaixa: ler("m-caixa", "Preço da caixa"), precoSujo: ler("m-sujo", "Preço da caixa de sujos"), limites, estoqueInicial: lerTipos("m") } }); desenhar(); nota("Ajustes salvos.", () => D.gravar({ t: "cfg", d: antes }));
+    const antes = D.S.cfg; D.gravar({ t: "cfg", d: { ...antes, precoRacao: ler("m-racao", "Preço da ração"), precoCaixa: ler("m-caixa", "Preço da caixa"), precoSujo: ler("m-sujo", "Preço da caixa de sujos"), limites } }); desenhar(); nota("Ajustes salvos.", () => D.gravar({ t: "cfg", d: antes }));
   },
 };
 // Formulários que falam na hora com o servidor.
@@ -251,7 +243,7 @@ document.addEventListener("submit", (e) => {
 async function copiar(texto, ok) { try { await navigator.clipboard.writeText(texto); nota(ok); } catch { nota("O aparelho não deixou copiar. Tente de novo."); } }
 // Apagar pede um segundo toque no mesmo botão.
 function certeza(b, texto = "Toque de novo para apagar") { if (b.dataset.ok) return true; const era = b.textContent; b.dataset.ok = 1; b.textContent = texto; setTimeout(() => { if (b.isConnected) { delete b.dataset.ok; b.textContent = era; } }, 5000); return false; }
-function limpar() { Object.assign(est, { dia: null, lancarDia: hoje(), lancarLocal: null, embDia: hoje(), loteLocal: null, abrir: null, confirma: null, novoLocal: null }); $("nota").style.display = "none"; }
+function limpar() { Object.assign(est, { dia: null, lancarDia: hoje(), lancarLocal: null, loteLocal: null, abrir: null, confirma: null, novoLocal: null }); $("nota").style.display = "none"; }
 function mudaDia(n) { const d = G.somaDias(T.diaDoPainel(), n); if (d <= hoje()) { est.dia = d; desenhar(); } }
 function mudaLancar(n) { const d = G.somaDias(est.lancarDia, n); if (d <= hoje()) { est.lancarDia = d; est.lancarLocal = null; est.confirma = null; desenhar(); scrollTo(0, 0); } }
 const LISTA = { problemas: "oco", tratamentos: "trat", tarefas: "tar", cargas: "cargas", racao: "rac", visitas: "vis" };
@@ -282,7 +274,6 @@ const acoes = {
   cancelar() { est.abrir = null; est.novoLocal = null; desenhar(); },
   apagar(b) { if (!certeza(b)) return; const t = LISTA[endereco()], id = est.abrir, { id: _, ...antes } = D.S[t].find((x) => x.id === id); D.gravar({ t, id, d: null }); est.abrir = null; desenhar(); nota("Apagado.", () => D.gravar({ t, id, d: antes })); },
   apagarDia(b) { if (!certeza(b)) return; const local = est.lancarLocal, dia = est.lancarDia, antes = G.registro(D.S, local, dia); D.gravar({ t: "dia", local, dia, d: null }); desenhar(); nota(`Dia apagado no ${local}.`, () => D.gravar({ t: "dia", local, dia, d: antes })); },
-  apagarEmb(b) { if (!certeza(b)) return; const dia = est.embDia, antes = D.S.emb[dia]; D.gravar({ t: "emb", dia, d: null }); desenhar(); nota("Embalagem apagada.", () => D.gravar({ t: "emb", dia, d: antes })); },
   resolver: (b) => mudarItem("oco", b.dataset.id, { resolvido: hoje() }, "Problema resolvido."),
   pagar: (b) => mudarItem("cargas", b.dataset.id, { pago: true }, "Pagamento registrado."),
   feito(b) { const t = D.S.tar.find((x) => x.id === b.dataset.id); mudarItem("tar", t.id, t.repete ? { ultimo: hoje(), data: G.somaDias(hoje(), t.repete) } : { feito: hoje() }, t.repete ? `Feito. A próxima é em ${t.repete} dias.` : "Feito."); },

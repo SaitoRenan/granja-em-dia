@@ -11,10 +11,10 @@ const TABELAS = [
 ];
 const DIAS_SESSAO = 90, POR_PAGINA = 2000, MAX_OPS = 10;
 const LISTAS = ["lotes", "cargas", "oco", "trat", "tar", "rac", "vis"];
-// O funcionário lança o dia a dia. Preços, cargas, compras e lotes são só do dono.
-const FUNC_GRAVA = ["dia", "emb", "oco", "trat", "tar", "vis"], FUNC_NAO_VE = ["cargas", "rac"];
+// O funcionário lança o dia a dia. Preços, cargas, ração e lotes são só do dono.
+const FUNC_GRAVA = ["dia", "oco", "trat", "tar", "vis"], FUNC_NAO_VE = ["cargas", "rac"];
 const LOCAL = "(?:[AB][1-9]|C[12]|P[1-3])", DATA = "\\d{4}-\\d{2}-\\d{2}";
-const ID = { dia: new RegExp(`^${LOCAL}_${DATA}$`), emb: new RegExp(`^${DATA}$`), cfg: /^geral$/ }, ID_LISTA = /^[\w-]{1,40}$/;
+const ID = { dia: new RegExp(`^${LOCAL}_${DATA}$`), cfg: /^geral$/ }, ID_LISTA = /^[\w-]{1,40}$/;
 
 class Falha extends Error { constructor(status, texto) { super(texto); this.status = status; } }
 const falhar = (status, texto) => { throw new Falha(status, texto); };

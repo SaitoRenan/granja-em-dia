@@ -1,6 +1,6 @@
 // Guarda e busca os dados. "base" é o que está no servidor; "fila" é o que ainda não subiu.
 {
-  const vazio = () => ({ lotes: [], dias: {}, emb: {}, cargas: [], oco: [], trat: [], tar: [], rac: [], vis: [], cfg: {} });
+  const vazio = () => ({ lotes: [], dias: {}, cargas: [], oco: [], trat: [], tar: [], rac: [], vis: [], cfg: {} });
   // tela: "" mostra o sistema, "abrindo", "entrar" ou "comecar" (primeira conta)
   const D = globalThis.Dados = { S: vazio(), demo: false, pronto: false, erro: "", recusado: "", tela: "abrindo", eu: null, mudou: () => { }, situacao: () => { } };
   let base = vazio(), versao = 0, enviando = false, buscando = false, fila = [];
@@ -8,7 +8,6 @@
 
   function aplicar(E, op) {
     if (op.t === "dia") (E.dias[op.local] ??= {})[op.dia] = op.d;
-    else if (op.t === "emb") E.emb[op.dia] = op.d;
     else if (op.t === "cfg") E.cfg = op.d || {};
     else E[op.t] = [...E[op.t].filter((x) => x.id !== op.id), ...(op.d ? [{ ...op.d, id: op.id }] : [])];
   }
@@ -38,8 +37,8 @@
     return x;
   }
   D.pedir = pedir;
-  const idDe = (op) => op.t === "dia" ? `${op.local}_${op.dia}` : op.t === "emb" ? op.dia : op.t === "cfg" ? "geral" : op.id;
-  const deDoc = (x) => { const d = x.d && x.t === "dia" ? { ...x.d, por: x.por } : x.d, [local, dia] = x.id.split("_"); return x.t === "dia" ? { t: x.t, local, dia, d } : { t: x.t, id: x.id, dia: x.id, d }; };
+  const idDe = (op) => op.t === "dia" ? `${op.local}_${op.dia}` : op.t === "cfg" ? "geral" : op.id;
+  const deDoc = (x) => { const d = x.d && x.t === "dia" ? { ...x.d, por: x.por } : x.d, [local, dia] = x.id.split("_"); return x.t === "dia" ? { t: x.t, local, dia, d } : { t: x.t, id: x.id, d }; };
 
   D.enviar = async () => {
     if (enviando || D.demo || D.tela || !D.eu) return;
