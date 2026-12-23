@@ -6,5 +6,8 @@
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   // Sem id de propósito: o Cloudflare cria o banco na primeira publicação e continua usando o mesmo.
   "d1_databases": [{ "binding": "DB" }],
+  "workers_dev": true,
+  // Endereços de teste usariam o mesmo banco de dados de verdade.
+  "preview_urls": false,
   "observability": { "enabled": true }
 }
