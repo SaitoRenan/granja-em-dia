@@ -6,20 +6,22 @@
 
 ![Tela inicial no computador](docs/computador.png)
 
-*As imagens usam dados inventados.*
+*As imagens usam dados inventados. A logo é da granja. A primeira versão, com outro visual, está guardada na branch [`versao-1`](https://github.com/SaitoRenan/granja-em-dia/tree/versao-1).*
 
 ## O que faz
 - **Lançamento do dia** por galinheiro, ou todos de uma vez, com folha para imprimir igual à tela.
-- **Avisos** de queda na postura, mortes, ração, água e calor, com a lista do que conferir primeiro.
+- **Avisos** de queda na produção, mortes, ração, água e calor, com a lista do que conferir primeiro.
 - **Carência:** depois de um tratamento, avisa quais ovos não podem ser vendidos e até quando.
-- **Estoque** de ovos e ração, cargas, tarefas e visitas.
-- **Relatório** que compara os galinheiros e mostra quanto sobra depois da ração.
+- **Análise:** compara cada galinheiro com a semana anterior, com o guia da linhagem e com os outros. Diz o que saiu do comum, com quais números e o que fazer. Mostra também quanto cada caixa custa de ração.
+- **Chamados:** qualquer pessoa abre, alguém assume e, ao fechar, escreve o que resolveu. No próximo chamado igual, essa resposta aparece.
+- **Estoque** de ovos e ração, e cargas com nota fiscal, vencimento e preço médio por cliente.
+- **Fiscalização:** documentos com aviso antes de vencer, quem fiscaliza o quê em Rondônia e um Excel com os registros que o fiscal pede.
 - **Foto** com o resumo para o WhatsApp e **Excel** com todos os dados.
 - **Funciona sem sinal** e instala no celular.
 
 ## Contas
 - **Dono:** vê e muda tudo, cria as pessoas.
-- **Funcionário:** lança e anota. O servidor não envia a ele preços, cargas nem ração.
+- **Funcionário:** lança e anota. O servidor não envia a ele preços, cargas, ração nem documentos.
 - Toda mudança fica no histórico, com quem fez e o que era antes.
 
 ## Rodar no computador

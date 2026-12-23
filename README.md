@@ -6,11 +6,11 @@
 
 ![Dashboard on a computer](docs/computador.png)
 
-| Today | Data entry | One shed | Report |
+| Today | One shed | Tickets | Analysis |
 |---|---|---|---|
-| ![](docs/celular-hoje.png) | ![](docs/celular-lancar.png) | ![](docs/celular-galinheiro.png) | ![](docs/celular-relatorio.png) |
+| ![](docs/celular-hoje.png) | ![](docs/celular-galinheiro.png) | ![](docs/celular-chamados.png) | ![](docs/celular-analise.png) |
 
-*Screenshots use made-up data.*
+*Screenshots use made-up data. The logo belongs to the farm. The first version, with another look, is kept in the [`versao-1`](https://github.com/SaitoRenan/granja-em-dia/tree/versao-1) branch.*
 
 ## The problem
 Twenty laying sheds, each with its own numbers every day: boxes of eggs, deaths, feed. Trouble such as a broken water line can show up in those numbers, but only if someone puts them side by side and compares them with the days before.
@@ -19,8 +19,10 @@ Twenty laying sheds, each with its own numbers every day: boxes of eggs, deaths,
 - **Daily entry** for each shed, or all sheds at once, with a printable sheet that matches the screen.
 - **Alerts** for drops in laying, deaths, feed, water and heat, with a checklist of what to look at first.
 - **Withdrawal periods:** after a treatment, it warns which sheds' eggs can't be sold and until when.
-- **Stock** of eggs and feed, truck loads, tasks and visitor log.
-- **Reports** comparing sheds, including money left after feed cost.
+- **Analysis:** compares each shed with the week before, with the breed guide and with the other sheds, then says what stands out, the numbers behind it and what to do. Includes feed cost per box, so the owner knows how low a price can go.
+- **Tickets:** anyone opens one, someone takes it, and closing it asks what fixed the problem. The next ticket of the same kind shows that answer.
+- **Stock** of eggs and feed, truck loads with invoice and due date, average price per customer.
+- **Inspection:** documents with expiry warnings, who inspects what in Rondônia, and one Excel file with the records an inspector asks for.
 - **Sharing:** draws a PNG summary for WhatsApp and exports a real `.xlsx` workbook, both made in the browser.
 - **Works offline** and installs on the phone (PWA).
 

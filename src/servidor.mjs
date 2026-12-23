@@ -10,9 +10,9 @@ const TABELAS = [
   "CREATE TABLE IF NOT EXISTS segredo (um INTEGER PRIMARY KEY CHECK (um = 1), s TEXT NOT NULL)",
 ];
 const DIAS_SESSAO = 90, POR_PAGINA = 2000, MAX_OPS = 10;
-const LISTAS = ["lotes", "cargas", "oco", "trat", "tar", "rac", "vis"];
-// O funcionário lança o dia a dia. Preços, cargas, ração e lotes são só do dono.
-const FUNC_GRAVA = ["dia", "oco", "trat", "tar", "vis"], FUNC_NAO_VE = ["cargas", "rac"];
+const LISTAS = ["lotes", "cargas", "oco", "trat", "tar", "rac", "vis", "doc"];
+// O funcionário lança o dia a dia. Preços, cargas, ração, lotes e documentos são só do dono.
+const FUNC_GRAVA = ["dia", "oco", "trat", "tar", "vis"], FUNC_NAO_VE = ["cargas", "rac", "doc"];
 const LOCAL = "(?:[AB][1-9]|C[12]|P[1-3])", DATA = "\\d{4}-\\d{2}-\\d{2}";
 const ID = { dia: new RegExp(`^${LOCAL}_${DATA}$`), cfg: /^geral$/ }, ID_LISTA = /^[\w-]{1,40}$/;
 
@@ -92,7 +92,7 @@ async function ler(db, eu, desde) {
     let d = x.d;
     if (eu.papel !== "dono") {
       if (FUNC_NAO_VE.includes(x.t)) continue;
-      if (x.t === "cfg" && d) d = JSON.stringify({ limites: JSON.parse(d).limites });
+      if (x.t === "cfg" && d) { const { limites, contato } = JSON.parse(d); d = JSON.stringify({ limites, contato }); }
     }
     partes.push(`{"t":"${x.t}","id":"${x.id}","por":${JSON.stringify(x.por)},"d":${d ?? "null"}}`);
   }

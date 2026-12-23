@@ -1,5 +1,5 @@
 // Guarda as telas para abrir sem internet. Com sinal, sempre usa a versão nova do servidor.
-const CAIXA = "granja-telas", TELAS = ["/", "/logica.js", "/planilha.js", "/dados.js", "/foto.js", "/telas.js", "/app.js", "/manifesto.webmanifest", "/icones/192.png", "/fontes/fontes.css", ...["barlow-400", "barlow-500", "barlow-600", "barlow-semi-condensed-600", "barlow-semi-condensed-700"].map((x) => `/fontes/${x}.woff2`)];
+const CAIXA = "granja-telas", TELAS = ["/", "/logica.js", "/planilha.js", "/dados.js", "/foto.js", "/telas.js", "/app.js", "/manifesto.webmanifest", "/icones/192.png", "/icones/grama.svg", "/fontes/fontes.css", "/fontes/archivo.woff2"];
 addEventListener("install", (e) => { skipWaiting(); e.waitUntil(caches.open(CAIXA).then((c) => c.addAll(TELAS.map((u) => new Request(u, { cache: "reload" }))))); });
 addEventListener("activate", (e) => e.waitUntil(clients.claim()));
 addEventListener("fetch", (e) => {

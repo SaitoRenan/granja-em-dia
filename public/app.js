@@ -4,14 +4,15 @@ const G = Granja, D = Dados, T = Telas, { est, hoje, esc } = T, { fmt } = G;
 const $ = (id) => document.getElementById(id);
 let sujo = false; // há algo digitado e ainda não salvo
 
-const endereco = () => { const h = location.hash.slice(1); return T.mapa[h] || (h.startsWith("g-") && G.LOCAIS.includes(h.slice(2))) ? T.soDono.includes(h) && !T.dono() ? "hoje" : h : "hoje"; };
+const ANTIGOS = { problemas: "chamados", relatorio: "analise" }; // endereços da primeira versão
+const endereco = () => { const x = location.hash.slice(1), h = ANTIGOS[x] || x; return T.mapa[h] || (h.startsWith("g-") && G.LOCAIS.includes(h.slice(2))) ? T.soDono.includes(h) && !T.dono() ? "hoje" : h : "hoje"; };
 function ir(h) { if (location.hash.slice(1) === h) { desenhar(); scrollTo(0, 0); } else location.hash = h; }
 
 function desenhar() {
   document.body.classList.toggle("fora", !!D.tela && !D.demo);
   if (D.tela && !D.demo) { $("tela").innerHTML = T.contas[D.tela](); sujo = false; situacao(); return; }
   const h = endereco(), foco = document.activeElement?.id;
-  $("m-ovos").hidden = !T.dono();
+  for (const a of document.querySelectorAll("#menu [data-dono]")) a.hidden = !T.dono();
   $("tela").innerHTML = h.startsWith("g-") ? T.telaGalinheiro(h.slice(2)) : T.mapa[h][0]();
   const menu = h.startsWith("g-") ? "hoje" : T.mapa[h][1];
   for (const a of document.querySelectorAll("#menu a")) a.hash === "#" + menu ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
@@ -100,7 +101,7 @@ document.addEventListener("input", (e) => {
   if (["periodo", "medida", "foto-dias", "foto-l"].includes(t.name) || ["graf-local", "foto-din"].includes(t.id)) return;
   sujo = true; est.confirma = null;
   if (t.closest("#f-dia")) conta();
-  if (t.name === "o-tipo") $("o-aviso").hidden = t.value !== "Aves doentes";
+  if (t.name === "o-tipo") { $("o-aviso").hidden = t.value !== "Aves doentes"; $("o-antes").innerHTML = T.jaResolveu(t.value); }
 });
 document.addEventListener("change", (e) => {
   const { id, value: v, name } = e.target;
@@ -157,10 +158,16 @@ const formularios = {
   },
   "f-oco"() {
     const tipo = document.querySelector("[name=o-tipo]:checked")?.value, x = D.S.oco.find((o) => o.id === est.abrir);
-    exigir(tipo, "Escolha o que é o problema."); exigir(v("o-data"), "Escolha o dia.");
+    exigir(tipo, "Escolha o que é."); exigir(v("o-data"), "Escolha o dia.");
     const d = { local: v("o-local"), tipo, texto: v("o-texto"), data: v("o-data"), urgencia: Number(v("o-urgencia")) };
+    if (v("o-resp")) { d.resp = v("o-resp"); d.andamento = x?.andamento || hoje(); }
     if (x?.resolvido) { d.resolvido = x.resolvido; d.solucao = x.solucao || ""; }
-    salvarItem("oco", d, "Problema anotado.");
+    salvarItem("oco", d, x ? "Chamado corrigido." : "Chamado aberto.");
+  },
+  "f-resolver"() { const id = est.resolver, s = v("z-solucao"); est.resolver = null; mudarItem("oco", id, { resolvido: hoje(), ...(s && { solucao: s }) }, "Chamado fechado."); },
+  "f-doc"() {
+    const d = { nome: v("d-nome"), orgao: v("d-orgao"), numero: v("d-numero"), obs: v("d-obs"), ...(v("d-vence") && { vence: v("d-vence") }) };
+    exigir(d.nome, "Escreva o nome do documento."); salvarItem("doc", d, "Documento guardado.");
   },
   "f-trat"() {
     const d = { tipo: v("t-tipo"), locais: G.LOCAIS.filter((l) => $("t-l-" + l).checked), produto: v("t-produto"), dose: v("t-dose"), lote: v("t-lote"), inicio: v("t-inicio"), fim: v("t-fim"), responsavel: v("t-resp") }, c = ler("t-carencia", "Carência", { inteiro: true, max: 365 });
@@ -179,7 +186,8 @@ const formularios = {
     D.gravar({ t: "cfg", d: { ...antes, ovosContados: { data, ...lerTipos("w") } } }); desenhar(); scrollTo(0, 0); nota("Contagem salva.", () => D.gravar({ t: "cfg", d: antes }));
   },
   "f-carga"() {
-    const d = { data: v("c-data"), cidade: v("c-cidade"), cliente: v("c-cliente"), caminhao: v("c-caminhao"), ...lerTipos("c"), valor: ler("c-valor", "Valor", { max: 1e8 }) || 0, pago: $("c-pago").checked };
+    const x = D.S.cargas.find((c) => c.id === est.abrir), d = { data: v("c-data"), cidade: v("c-cidade"), cliente: v("c-cliente"), caminhao: v("c-caminhao"), ...lerTipos("c"), valor: ler("c-valor", "Valor", { max: 1e8 }) || 0, pago: $("c-pago").checked, ...(v("c-nf") && { nf: v("c-nf") }), ...(v("c-vence") && { vence: v("c-vence") }) };
+    if (d.pago) { if (!x?.pago) d.pagoEm = hoje(); else if (x.pagoEm) d.pagoEm = x.pagoEm; }
     exigir(d.data, "Escolha o dia da carga."); exigir(G.somaTipos(d), "Diga quantas caixas saíram.");
     salvarItem("cargas", d, "Carga salva.");
   },
@@ -210,8 +218,8 @@ const formularios = {
   },
   "f-cfg"() {
     const limites = {};
-    for (const [k, id, r] of [["queda", "m-queda", "Queda da postura"], ["mortalidade", "m-mortalidade", "Mortes no dia"], ["ruins", "m-ruins", "Ovos sujos"], ["racao", "m-variacao", "Mudança na ração"], ["agua", "m-agua", "Mudança na água"], ["calor", "m-calor", "Calor"], ["curva", "m-curva", "Postura abaixo do guia"]]) limites[k] = ler(id, r) || G.LIMITES[k];
-    const antes = D.S.cfg; D.gravar({ t: "cfg", d: { ...antes, precoRacao: ler("m-racao", "Preço da ração"), precoCaixa: ler("m-caixa", "Preço da caixa"), precoSujo: ler("m-sujo", "Preço da caixa de sujos"), limites } }); desenhar(); nota("Ajustes salvos.", () => D.gravar({ t: "cfg", d: antes }));
+    for (const [k, id, r] of [["queda", "m-queda", "Queda da produção"], ["mortalidade", "m-mortalidade", "Mortes no dia"], ["ruins", "m-ruins", "Ovos sujos"], ["racao", "m-variacao", "Mudança na ração"], ["agua", "m-agua", "Mudança na água"], ["calor", "m-calor", "Calor"], ["curva", "m-curva", "Produção abaixo do guia"]]) limites[k] = ler(id, r) || G.LIMITES[k];
+    const antes = D.S.cfg; D.gravar({ t: "cfg", d: { ...antes, precoRacao: ler("m-racao", "Preço da ração"), precoCaixa: ler("m-caixa", "Preço da caixa"), precoSujo: ler("m-sujo", "Preço da caixa de sujos"), limites, contato: { nome: v("m-cnome"), tel: v("m-ctel"), email: v("m-cemail") } } }); desenhar(); nota("Ajustes salvos.", () => D.gravar({ t: "cfg", d: antes }));
   },
 };
 // Formulários que falam na hora com o servidor.
@@ -243,10 +251,10 @@ document.addEventListener("submit", (e) => {
 async function copiar(texto, ok) { try { await navigator.clipboard.writeText(texto); nota(ok); } catch { nota("O aparelho não deixou copiar. Tente de novo."); } }
 // Apagar pede um segundo toque no mesmo botão.
 function certeza(b, texto = "Toque de novo para apagar") { if (b.dataset.ok) return true; const era = b.textContent; b.dataset.ok = 1; b.textContent = texto; setTimeout(() => { if (b.isConnected) { delete b.dataset.ok; b.textContent = era; } }, 5000); return false; }
-function limpar() { Object.assign(est, { dia: null, lancarDia: hoje(), lancarLocal: null, loteLocal: null, abrir: null, confirma: null, novoLocal: null }); $("nota").style.display = "none"; }
+function limpar() { Object.assign(est, { dia: null, lancarDia: hoje(), lancarLocal: null, loteLocal: null, abrir: null, confirma: null, novoLocal: null, resolver: null }); $("nota").style.display = "none"; }
 function mudaDia(n) { const d = G.somaDias(T.diaDoPainel(), n); if (d <= hoje()) { est.dia = d; desenhar(); } }
 function mudaLancar(n) { const d = G.somaDias(est.lancarDia, n); if (d <= hoje()) { est.lancarDia = d; est.lancarLocal = null; est.confirma = null; desenhar(); scrollTo(0, 0); } }
-const LISTA = { problemas: "oco", tratamentos: "trat", tarefas: "tar", cargas: "cargas", racao: "rac", visitas: "vis" };
+const LISTA = { chamados: "oco", fiscalizacao: "doc", tratamentos: "trat", tarefas: "tar", cargas: "cargas", racao: "rac", visitas: "vis" };
 const mudarItem = (t, id, novo, texto) => { const { id: _, ...antes } = D.S[t].find((x) => x.id === id); D.gravar({ t, id, d: { ...antes, ...novo } }); desenhar(); nota(texto, () => D.gravar({ t, id, d: antes })); };
 
 async function baixar(filename, abas) { nota("Montando o arquivo…"); salvarArquivo(filename, await Planilha.montar(abas())); }
@@ -274,10 +282,12 @@ const acoes = {
   cancelar() { est.abrir = null; est.novoLocal = null; desenhar(); },
   apagar(b) { if (!certeza(b)) return; const t = LISTA[endereco()], id = est.abrir, { id: _, ...antes } = D.S[t].find((x) => x.id === id); D.gravar({ t, id, d: null }); est.abrir = null; desenhar(); nota("Apagado.", () => D.gravar({ t, id, d: antes })); },
   apagarDia(b) { if (!certeza(b)) return; const local = est.lancarLocal, dia = est.lancarDia, antes = G.registro(D.S, local, dia); D.gravar({ t: "dia", local, dia, d: null }); desenhar(); nota(`Dia apagado no ${local}.`, () => D.gravar({ t: "dia", local, dia, d: antes })); },
-  resolver: (b) => mudarItem("oco", b.dataset.id, { resolvido: hoje() }, "Problema resolvido."),
-  pagar: (b) => mudarItem("cargas", b.dataset.id, { pago: true }, "Pagamento registrado."),
+  comecar: (b) => mudarItem("oco", b.dataset.id, { andamento: hoje(), resp: D.eu && !D.demo ? D.eu.nome : "Você" }, "Chamado em andamento."),
+  resolver(b) { est.resolver = b.dataset.id || null; desenhar(); $("z-solucao")?.focus(); },
+  pagar: (b) => mudarItem("cargas", b.dataset.id, { pago: true, pagoEm: hoje() }, "Pagamento registrado."),
   feito(b) { const t = D.S.tar.find((x) => x.id === b.dataset.id); mudarItem("tar", t.id, t.repete ? { ultimo: hoje(), data: G.somaDias(hoje(), t.repete) } : { feito: hoje() }, t.repete ? `Feito. A próxima é em ${t.repete} dias.` : "Feito."); },
   ideia(b) { $("a-titulo").value = b.dataset.t; $("a-repete").value = b.dataset.n; sujo = true; $("a-data").focus(); },
+  ideiaDoc(b) { $("d-nome").value = b.dataset.t; $("d-orgao").value = b.dataset.o; sujo = true; $("d-numero").focus(); },
   lote(b) { est.loteLocal = b.dataset.l || null; desenhar(); scrollTo(0, 0); },
   cadastrarLote(b) { est.loteLocal = b.dataset.l; ir("lotes"); },
   encerrar(b) { if (!certeza(b, "Toque de novo para encerrar")) return; const { id, ...antes } = D.S.lotes.find((x) => x.local === est.loteLocal && !x.fim); D.gravar({ t: "lotes", id, d: { ...antes, fim: hoje() } }); est.loteLocal = null; desenhar(); nota("Lote encerrado.", () => D.gravar({ t: "lotes", id, d: antes })); },
@@ -297,6 +307,7 @@ const acoes = {
     else nota("Foto copiada. Abra o WhatsApp, segure o dedo na mensagem e toque em Colar.");
   },
   excel: () => baixar(`granja-${hoje()}.xlsx`, () => Planilha.abas(D.S, T.diaDoPainel())),
+  excelFiscal: () => baixar(`fiscalizacao-${hoje()}.xlsx`, () => Planilha.fiscal(D.S, hoje())),
   folhaPapel: () => baixar("folha-do-dia.xlsx", () => Planilha.folha(D.S, hoje())),
   copiarDados: () => copiar(Planilha.colavel(Planilha.abas(D.S, T.diaDoPainel())[1]), "Copiado. Cole no Excel ou no Google Planilhas."),
 };
@@ -307,7 +318,7 @@ for (const ev of ["pointerdown", "pointermove"]) document.addEventListener(ev, (
 // Na folha com todos, Enter passa para o próximo campo em vez de salvar pela metade.
 document.addEventListener("keydown", (e) => { if (e.key !== "Enter" || !e.target.matches?.("#f-folha input")) return; e.preventDefault(); const c = [...document.querySelectorAll("#f-folha input")]; c[c.indexOf(e.target) + 1]?.focus(); });
 let antes = endereco();
-addEventListener("hashchange", () => { const h = endereco(); if (h !== antes) est.abrir = null; if (h === "folha") est.lancarLocal = null; if (!["problemas", "tratamentos"].includes(h)) est.novoLocal = null; antes = h; est.senhaDe = null; desenhar(); scrollTo(0, 0); if (!D.tela && !D.demo) { if (h === "pessoas") comServidor(null, abrirPessoas); if (h === "historico") comServidor(null, abrirHistorico); } });
+addEventListener("hashchange", () => { const h = endereco(); if (h !== antes) est.abrir = null; if (h === "folha") est.lancarLocal = null; est.resolver = null; if (!["chamados", "tratamentos"].includes(h)) est.novoLocal = null; antes = h; est.senhaDe = null; desenhar(); scrollTo(0, 0); if (!D.tela && !D.demo) { if (h === "pessoas") comServidor(null, abrirPessoas); if (h === "historico") comServidor(null, abrirHistorico); } });
 let larg = innerWidth; addEventListener("resize", () => { if (innerWidth !== larg) { larg = innerWidth; T.graficos(); } });
 
 // Instalar como aplicativo, onde o navegador oferece.

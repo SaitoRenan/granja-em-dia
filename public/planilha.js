@@ -2,8 +2,8 @@
 (function (raiz) {
   const G = raiz.Granja || require("./logica.js");
   // Estilos: 0 texto, 1 título, 2 data, 3 inteiro, 4 uma casa, 5 reais, 6 quadro para escrever, 7 nome no quadro, 8 duas casas
-  const ESTILOS = `<numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;R$&quot;\\ #,##0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC629"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9">${[
-    'numFmtId="0"', 'numFmtId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"', 'numFmtId="14" applyNumberFormat="1"', 'numFmtId="3" applyNumberFormat="1"',
+  const ESTILOS = `<numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;R$&quot;\\ #,##0.00"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2F3190"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9">${[
+    'numFmtId="0"', 'numFmtId="0" fontId="2" fillId="2" applyFont="1" applyFill="1"', 'numFmtId="14" applyNumberFormat="1"', 'numFmtId="3" applyNumberFormat="1"',
     'numFmtId="165" applyNumberFormat="1"', 'numFmtId="164" applyNumberFormat="1"', 'numFmtId="0" borderId="1" applyBorder="1"', 'numFmtId="0" fontId="1" borderId="1" applyFont="1" applyBorder="1"', 'numFmtId="4" applyNumberFormat="1"',
   ].map((x, i) => i === 1 || i === 7 ? `<xf ${x} applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf>` : `<xf ${x}/>`).join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>`.replace('count="1"><numFmt ', 'count="2"><numFmt numFmtId="165" formatCode="#,##0.0"/><numFmt ');
   const esc = (t) => String(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -60,20 +60,27 @@
     const dias = [...new Set(Object.values(S.dias).flatMap((x) => Object.keys(x).filter((d) => x[d])))].sort(), cx = (n) => n == null ? null : n / G.CAIXA, sim = (x) => x ? "Sim" : "Não";
     const tipos = G.TIPOS.map((t) => [t.nome + " (caixas)", 12, 4]), porTipo = (o) => G.TIPOS.map((t) => cx(o[t.id] || 0)), P = (n) => G.periodo(S, hoje, n);
     return [
-      { nome: "Granja por dia", colunas: [["Dia", 12, 2], ["Galinheiros lançados", 12, 3], ["Aves", 10, 3], ["Comercial (caixas)", 11, 4], ["Sujos (caixas)", 10, 4], ["Postura %", 10, 4], ["Sujos %", 10, 4], ["Aves mortas", 10, 3], ["Ração kg", 11, 3], ["Ração g por ave", 11, 4], ["Ração kg por dúzia", 11, 8]],
+      { nome: "Granja por dia", colunas: [["Dia", 12, 2], ["Galinheiros lançados", 12, 3], ["Aves", 10, 3], ["Comercial (caixas)", 11, 4], ["Sujos (caixas)", 10, 4], ["Produção %", 10, 4], ["Sujos %", 10, 4], ["Aves mortas", 10, 3], ["Ração kg", 11, 3], ["Ração g por ave", 11, 4], ["Ração kg por dúzia", 11, 8]],
         linhas: dias.map((d) => { const t = G.resumo(S, d, true); return [d, t.lancados, t.aves, cx(t.ovos - t.ruins), cx(t.ruins), t.postura, t.ruinsPct, t.mortas, t.racao, t.gramas, t.conversao]; }) },
-      { nome: "Por galinheiro", colunas: [["Dia", 12, 2], ["Local", 8], ["Aves", 9, 3], ["Semana de vida", 10, 3], ["Comercial (caixas)", 11, 4], ["Sujos (caixas)", 10, 4], ["Total de ovos", 9, 3], ["Postura % (3 dias)", 10, 4], ["Aves mortas", 9, 3], ["Aves retiradas", 9, 3], ["Ração kg", 10, 4], ["Ração g por ave", 10, 4], ["Água L", 9, 3], ["Temp. máx.", 9, 4], ["Temp. mín.", 9, 4], ["Peso do ovo g", 10, 4], ["Observação", 40]],
+      { nome: "Por galinheiro", colunas: [["Dia", 12, 2], ["Local", 8], ["Aves", 9, 3], ["Semana de vida", 10, 3], ["Comercial (caixas)", 11, 4], ["Sujos (caixas)", 10, 4], ["Total de ovos", 9, 3], ["Produção % (3 dias)", 10, 4], ["Aves mortas", 9, 3], ["Aves retiradas", 9, 3], ["Ração kg", 10, 4], ["Ração g por ave", 10, 4], ["Água L", 9, 3], ["Temp. máx.", 9, 4], ["Temp. mín.", 9, 4], ["Peso do ovo g", 10, 4], ["Observação", 40]],
         linhas: dias.flatMap((d) => G.LOCAIS.map((l) => G.calcular(S, l, d)).filter((c) => c.r).map((c) => [d, c.local, c.aves, c.semana, c.r.ovos != null ? cx(c.r.ovos - (c.r.sujos || 0)) : null, cx(c.r.sujos), c.r.ovos, G.tendencia(S, c.local, d)?.v, c.r.mortas, c.r.retiradas, c.r.racao, c.gramas, c.r.agua, c.r.tmax, c.r.tmin, c.r.pesoOvo, c.r.obs])) },
-      { nome: "Comparação 30 dias", colunas: [["Local", 8], ["Dias lançados", 10, 3], ["Postura %", 10, 4], ["Caixas", 10, 4], ["Sujos %", 10, 4], ["Aves mortas", 10, 3], ["Ração kg", 11, 3], ["Venda estimada", 15, 5], ["Custo da ração", 15, 5], ["Sobra depois da ração", 15, 5]],
+      { nome: "Comparação 30 dias", colunas: [["Local", 8], ["Dias lançados", 10, 3], ["Produção %", 10, 4], ["Caixas", 10, 4], ["Sujos %", 10, 4], ["Aves mortas", 10, 3], ["Ração kg", 11, 3], ["Venda estimada", 15, 5], ["Custo da ração", 15, 5], ["Sobra depois da ração", 15, 5]],
         linhas: P(30).map((x) => [x.local, x.dias, x.postura, cx(x.ovos), x.ruinsPct, x.mortas, x.racao, x.venda, x.custo, x.sobra]) },
       { nome: "Lotes", colunas: [["Local", 8], ["Aves no começo", 11, 3], ["Conta desde", 12, 2], ["Nascimento", 12, 2], ["Linhagem", 30], ["Encerrado em", 12, 2]], linhas: S.lotes.map((l) => [l.local, l.aves, l.inicio, l.nasc, G.CURVAS[l.linhagem]?.nome || "Outra", l.fim]) },
-      { nome: "Cargas", colunas: [["Dia", 12, 2], ["Cidade", 18], ["Cliente", 24], ["Caminhão", 14], ...tipos, ["Valor", 14, 5], ["Pago", 8]], linhas: S.cargas.map((c) => [c.data, c.cidade, c.cliente, c.caminhao, ...porTipo(c), c.valor, sim(c.pago)]) },
+      { nome: "Cargas", colunas: [["Dia", 12, 2], ["Cidade", 18], ["Cliente", 24], ["Caminhão", 14], ...tipos, ["Valor", 14, 5], ["Nota fiscal", 14], ["Vence em", 12, 2], ["Pago", 8], ["Pago em", 12, 2]], linhas: S.cargas.map((c) => [c.data, c.cidade, c.cliente, c.caminhao, ...porTipo(c), c.valor, c.nf, c.vence, sim(c.pago), c.pagoEm]) },
       { nome: "Entradas de ração", colunas: [["Dia", 12, 2], ["Quantidade kg", 12, 3], ["Custo", 14, 5], ["Fábrica ou fornecedor", 28]], linhas: S.rac.map((c) => [c.data, c.kg, c.valor, c.fornecedor]) },
-      { nome: "Problemas", colunas: [["Dia", 12, 2], ["Local", 12], ["O que é", 20], ["Descrição", 50], ["Urgente", 9], ["Resolvido em", 12, 2], ["Solução", 40]], linhas: S.oco.map((o) => [o.data, o.local || "Granja", o.tipo, o.texto, sim(o.urgencia > 1), o.resolvido, o.solucao]) },
+      { nome: "Chamados", colunas: [["Dia", 12, 2], ["Local", 12], ["O que é", 20], ["Descrição", 50], ["Urgente", 9], ["Quem cuidou", 20], ["Começou em", 12, 2], ["Resolvido em", 12, 2], ["Solução", 40]], linhas: S.oco.map((o) => [o.data, o.local || "Granja", o.tipo, o.texto, sim(o.urgencia > 1), o.resp, o.andamento, o.resolvido, o.solucao]) },
       { nome: "Tratamentos", colunas: [["Começo", 12, 2], ["Fim", 12, 2], ["Locais", 24], ["Tipo", 20], ["Produto", 28], ["Dose", 24], ["Lote do produto", 16], ["Carência (dias)", 10, 3], ["Não vender até", 12, 2], ["Responsável", 24]], linhas: S.trat.map((t) => [t.inicio, t.fim, t.locais.join(", "), t.tipo, t.produto, t.dose, t.lote, t.carencia, G.fimCarencia(t), t.responsavel]) },
       { nome: "Tarefas", colunas: [["Quando", 12, 2], ["Tarefa", 36], ["Local", 12], ["Repete a cada (dias)", 11, 3], ["Última vez", 12, 2], ["Feita em", 12, 2]], linhas: S.tar.map((t) => [t.data, t.titulo, t.local || "Granja", t.repete || null, t.ultimo, t.feito]) },
       { nome: "Visitas", colunas: [["Dia", 12, 2], ["Quem", 28], ["Placa", 12], ["De onde veio", 24], ["Motivo", 28], ["Esteve com outras aves", 13], ["Veículo desinfetado", 13]], linhas: S.vis.map((v) => [v.data, v.nome, v.placa, v.origem, v.motivo, sim(v.aves), sim(v.desinfetado)]) },
+      { nome: "Documentos", colunas: [["Documento", 36], ["Quem emite", 22], ["Número", 18], ["Vence em", 12, 2], ["Onde está guardado", 36]], linhas: S.doc.map((d) => [d.nome, d.orgao, d.numero, d.vence, d.obs]) },
     ];
+  }
+
+  // Só o que a fiscalização costuma pedir.
+  function fiscal(S, hoje) {
+    const mortes = Object.entries(S.dias).flatMap(([l, x]) => Object.entries(x).filter(([, r]) => r?.mortas != null).map(([d, r]) => [d, l, r.mortas, r.obs])).sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : a[1] < b[1] ? -1 : 1));
+    return [...abas(S, hoje).filter((a) => ["Lotes", "Tratamentos", "Visitas", "Tarefas", "Documentos"].includes(a.nome)), { nome: "Mortes por dia", colunas: [["Dia", 12, 2], ["Local", 8], ["Aves mortas", 10, 3], ["Observação", 44]], linhas: mortes }];
   }
 
   // Folha para imprimir e anotar à mão, na mesma ordem da tela "Todos de uma vez".
@@ -89,6 +96,6 @@
     return [a.colunas.map((x) => x[0]), ...a.linhas.map((l) => l.map((v, i) => c(v, a.colunas[i][2])))].map((l) => l.join("\t")).join("\r\n");
   }
 
-  const P = { montar, abas, folha, colavel };
+  const P = { montar, abas, fiscal, folha, colavel };
   if (typeof module !== "undefined") module.exports = P; else raiz.Planilha = P;
 })(globalThis);

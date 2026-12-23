@@ -1,6 +1,6 @@
 // Guarda e busca os dados. "base" é o que está no servidor; "fila" é o que ainda não subiu.
 {
-  const vazio = () => ({ lotes: [], dias: {}, cargas: [], oco: [], trat: [], tar: [], rac: [], vis: [], cfg: {} });
+  const vazio = () => ({ lotes: [], dias: {}, cargas: [], oco: [], trat: [], tar: [], rac: [], vis: [], doc: [], cfg: {} });
   // tela: "" mostra o sistema, "abrindo", "entrar" ou "comecar" (primeira conta)
   const D = globalThis.Dados = { S: vazio(), demo: false, pronto: false, erro: "", recusado: "", tela: "abrindo", eu: null, mudou: () => { }, situacao: () => { } };
   let base = vazio(), versao = 0, enviando = false, buscando = false, fila = [];
@@ -14,6 +14,7 @@
   function ordenar(S) {
     for (const l of ["cargas", "oco", "rac", "vis"]) S[l].sort((a, b) => (a.data < b.data ? 1 : -1));
     S.trat.sort((a, b) => (a.inicio < b.inicio ? 1 : -1));
+    S.doc.sort((a, b) => ((a.vence || "9") > (b.vence || "9") ? 1 : -1));
     S.tar.sort((a, b) => (a.data > b.data ? 1 : -1));
   }
   D.juntar = () => {

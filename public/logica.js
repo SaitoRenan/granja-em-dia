@@ -21,6 +21,10 @@
   const TRATOS = ["Vacina", "Remédio", "Vermífugo", "Vitamina", "Ácaro e piolho", "Moscas", "Ratos", "Limpeza e desinfecção"];
   const PROBLEMAS = ["Aves doentes", "Calor", "Água", "Ração", "Energia", "Equipamento", "Pragas", "Estrutura", "Aves soltas ou fugidas", "Outro"];
 
+  // Papéis que a fiscalização costuma pedir. Quais valem para esta granja, quem confirma é o responsável técnico.
+  const DOCUMENTOS = [["Cadastro ou registro na IDARON", "IDARON"], ["Responsável técnico (ART)", "CRMV"], ["Inspeção dos ovos (SIM, SIE ou SIF)", "Prefeitura, IDARON ou MAPA"], ["Licença ambiental", "SEDAM ou prefeitura"], ["Outorga da água do poço", "SEDAM"], ["Análise da água", "Laboratório"]];
+
+  // Postura é o nome técnico; na tela aparece "produção": quantos ovos saíram para cada 100 galinhas no dia.
   // Postura esperada (%), mínimo e máximo por semana de vida, dos guias da Hy-Line.
   const CURVAS = {
     vermelha: {
@@ -154,8 +158,8 @@
     // Contando por caixa, o aviso só vale quando a queda é maior do que uma caixa que ficou para o outro dia.
     const mp = media(S, local, dia, "postura"), passo = c.postura != null ? (degrau(c.r) / c.aves) * 100 : 0, t3 = c.postura != null ? tendencia(S, local, dia) : null;
     const t7 = t3 && tendencia(S, local, somaDias(t3.desde, -1), 7), noDia = mp - c.postura, aosPoucos = t7?.dias >= 3 && t3.dias === 3 ? t7.v - t3.v : 0;
-    if (c.postura != null && mp != null && noDia >= Math.max(L.queda, passo * 1.5)) add(noDia >= L.queda * 2 ? 2 : 1, "postura", `Postura caiu de ${fmt(mp, 1)}% para ${fmt(c.postura, 1)}%`);
-    else if (passo && aosPoucos >= Math.max(L.queda, passo * 0.6)) add(aosPoucos >= Math.max(L.queda * 2, passo) ? 2 : 1, "postura", `Postura caiu de ${fmt(t7.v, 1)}% para ${fmt(t3.v, 1)}% nos últimos 3 dias`);
+    if (c.postura != null && mp != null && noDia >= Math.max(L.queda, passo * 1.5)) add(noDia >= L.queda * 2 ? 2 : 1, "postura", `Produção caiu de ${fmt(mp, 1)}% para ${fmt(c.postura, 1)}%`);
+    else if (passo && aosPoucos >= Math.max(L.queda, passo * 0.6)) add(aosPoucos >= Math.max(L.queda * 2, passo) ? 2 : 1, "postura", `Produção caiu de ${fmt(t7.v, 1)}% para ${fmt(t3.v, 1)}% nos últimos 3 dias`);
     const mr = media(S, local, dia, "gramas");
     if (c.gramas != null && mr) {
       const dif = (c.gramas / mr - 1) * 100;
@@ -176,7 +180,7 @@
     if (c.r.tmax >= L.calor) add(c.r.tmax >= 38 ? 2 : 1, "calor", `Calor: chegou a ${fmt(c.r.tmax, c.r.tmax % 1 ? 1 : 0)} °C`);
     const e = esperado(c.lote.linhagem, c.semana), pg = passo ? t3?.dias === 3 ? t3.v : null : c.postura;
     if (e && c.semana >= 22 && pg != null && e.min - pg >= L.curva && !a.some((x) => x.tipo === "postura")) {
-      add(1, "guia", `Postura de ${fmt(pg, 1)}%, abaixo do guia para ${c.semana} semanas (${fmt(e.min)}% a ${fmt(e.max)}%)`);
+      add(1, "guia", `Produção de ${fmt(pg, 1)}%, abaixo do guia para ${c.semana} semanas (${fmt(e.min)}% a ${fmt(e.max)}%)`);
     }
     return a;
   }
@@ -336,16 +340,116 @@
     return linhas.sort((a, b) => (a.postura ?? 999) - (b.postura ?? 999));
   }
 
+  const dias = (n) => `${n} dia${n === 1 ? "" : "s"}`;
+  const vencida = (c, hoje) => !!(c.valor && !c.pago && c.vence && c.vence < hoje);
+  const meio = (v) => { const x = v.filter((n) => n != null).sort((a, b) => a - b), i = x.length >> 1; return !x.length ? null : x.length % 2 ? x[i] : (x[i - 1] + x[i]) / 2; };
+  const lista = (v) => v.length < 2 ? v.join("") : `${v.slice(0, -1).join(", ")} e ${v.at(-1)}`;
+
+  // O que os números dizem: compara o período com o anterior, com o guia da linhagem e com os outros galinheiros.
+  // Cada item traz a conclusão (titulo), os números que provam (provas) e o que dá para fazer (faca).
+  function decisoes(S, fim, n) {
+    const L = { ...LIMITES, ...(S.cfg.limites || {}) }, { precoCaixa: pc, precoSujo: ps, precoRacao: pr } = S.cfg, agora = periodo(S, fim, n), antes = Object.fromEntries(periodo(S, somaDias(fim, -n), n).map((x) => [x.local, x])), r = [];
+    const vale = (caixas) => pc && caixas > 0 ? `, uns R$ ${fmt(caixas * pc * 7)} por semana` : "";
+    // Só compara com o período anterior quem tem dias suficientes nos dois.
+    const pares = agora.filter((x) => x.avesDia && antes[x.local]?.avesDia && x.dias >= Math.min(3, n) && antes[x.local].dias >= Math.min(3, n)).map((x) => { const y = antes[x.local], aves = x.avesDia / x.dias; return { x, y, dif: x.postura - y.postura, ovos: ((x.postura - y.postura) / 100) * aves }; });
+    const soma = (v, c) => v.reduce((t, x) => t + (x[c] || 0), 0), px = pares.map((p) => p.x), py = pares.map((p) => p.y);
+    const sujoComum = meio(agora.map((x) => x.ruinsPct)), convComum = meio(agora.map((x) => x.conversao)), mortasTudo = soma(agora, "mortas"), morteComum = meio(agora.filter((x) => x.avesDia).map((x) => x.mortas / x.avesDia));
+
+    if (pares.length) {
+      const a = (soma(px, "ovos") / soma(px, "avesDia")) * 100, b = (soma(py, "ovos") / soma(py, "avesDia")) * 100, d = a - b, cx = Math.abs(soma(pares, "ovos")) / CAIXA;
+      if (Math.abs(d) >= 0.5) {
+        const lado = pares.filter((p) => Math.sign(p.ovos) === Math.sign(d)).sort((p, q) => Math.abs(q.ovos) - Math.abs(p.ovos)), tudo = Math.abs(soma(lado, "ovos")), poucos = [];
+        for (const p of lado) { if (Math.abs(soma(poucos, "ovos")) >= tudo * 0.6) break; poucos.push(p); }
+        const junto = poucos.length > 3, nomes = lista(poucos.map((p) => p.x.local));
+        r.push({ local: "", nivel: d < 0 ? 2 : 0, titulo: `A produção da granja ${d < 0 ? "caiu" : "subiu"} ${fmt(Math.abs(d), 1)} ponto${Math.abs(d) < 2 ? "" : "s"}`,
+          provas: [`De ${fmt(b, 1)}% para ${fmt(a, 1)}%, comparando com os ${dias(n)} anteriores. São ${fmt(cx, 1)} caixas ${d < 0 ? "a menos" : "a mais"} por dia${d < 0 ? vale(cx) : ""}.`, junto ? "A mudança está espalhada por vários galinheiros." : `A maior parte vem do ${nomes}.`],
+          faca: d > 0 ? "" : junto ? "Procure algo em comum: ração, água, energia ou calor." : `Comece pelo ${poucos[0].x.local}.`, ir: junto || d > 0 ? "" : "g-" + poucos[0].x.local });
+      }
+    }
+    for (const x of agora) {
+      const c = calcular(S, x.local, fim), e = c.lote && esperado(c.lote.linhagem, c.semana), aves = x.avesDia / (x.dias || 1), provas = [], causas = [];
+      let perda = 0, sujo = 0;
+      if (e && c.semana >= 22 && x.postura != null && e.min - x.postura >= L.curva) {
+        perda = ((e.min - x.postura) / 100) * aves / CAIXA; causas.push("producao");
+        provas.push(`Produção de ${fmt(x.postura, 1)}% com ${c.semana} semanas. O guia da linhagem diz ${fmt(e.min)}% a ${fmt(e.max)}%.`);
+      }
+      const p = pares.find((q) => q.x === x);
+      // Uma caixa que ficou para o dia seguinte mexe na média; a queda precisa ser maior do que isso.
+      if (p && p.dif <= -(L.queda + (CAIXA / x.avesDia) * 50)) {
+        if (!perda) perda = -p.ovos / CAIXA;
+        causas.push("queda"); provas.push(`Caiu de ${fmt(p.y.postura, 1)}% para ${fmt(x.postura, 1)}% em relação ao período anterior.`);
+      }
+      if (x.ruinsPct >= L.ruins && x.ruinsPct - sujoComum >= 2) {
+        sujo = ((x.ruinsPct - sujoComum) / 100) * (x.ovos / x.dias) / CAIXA; causas.push("sujo");
+        provas.push(`${fmt(x.ruinsPct, 1)}% dos ovos saem sujos. O comum na granja é ${fmt(sujoComum, 1)}%.`);
+      }
+      if (x.mortas >= 5 && x.avesDia && x.mortas / x.avesDia >= Math.max(morteComum * 2.5, 0.0003)) { causas.push("mortes"); provas.push(`Teve ${fmt(x.mortas)} das ${fmt(mortasTudo)} mortes da granja no período.`); }
+      if (causas.length && p && !causas.includes("queda") && p.dif <= -1.5) { perda ||= -p.ovos / CAIXA; provas.push(`A produção também caiu, de ${fmt(p.y.postura, 1)}% para ${fmt(x.postura, 1)}%.`); }
+      if (x.conversao && convComum && x.conversao / convComum >= 1.1) provas.push(`Gasta ${fmt(x.conversao, 2)} kg de ração por dúzia. O comum é ${fmt(convComum, 2)} kg.`);
+      if (x.sobra != null && x.sobra < 0) { causas.push("prejuizo"); provas.push("Os ovos dele não pagam nem a ração."); }
+      if (!causas.length) continue;
+      const custa = pc ? (perda * pc + sujo * (pc - (ps || 0))) * 7 : 0;
+      r.push({ local: x.local, nivel: causas.includes("mortes") || causas.includes("prejuizo") || perda >= 1 ? 2 : 1, custa, perda, provas,
+        titulo: causas[0] === "mortes" ? `${x.local}: mortes acima dos outros` : perda ? `${x.local}: perto de ${fmt(perda, 1)} caixa${perda < 1.95 ? "" : "s"} a menos por dia` : causas[0] === "sujo" ? `${x.local}: ovo sujo demais` : `${x.local}: gasta mais do que rende`,
+        faca: causas.includes("mortes") ? "Chame o veterinário e mostre estes números." : causas.includes("prejuizo") ? "Veja com o técnico se ainda vale segurar este lote." : perda ? "Abra o galinheiro e siga a lista do que conferir." : "Olhe o aparador, as gaiolas e se as fezes estão moles.", ir: "g-" + x.local });
+    }
+    // Lote no fim da vida: dá tempo de planejar a troca com as aves dos pinteiros.
+    const velhos = agora.map((x) => calcular(S, x.local, fim)).filter((c) => c.semana >= 80), novas = PINTEIROS.map((l) => calcular(S, l, fim)).filter((c) => c.lote && c.semana != null);
+    if (velhos.length) r.push({ local: "", nivel: 0.5, titulo: `Planeje a troca: ${lista(velhos.map((c) => c.local))}`, provas: [`${velhos.length > 1 ? "Já passaram" : "Já passou"} de 80 semanas de vida (${velhos.map((c) => `${c.local} tem ${c.semana}`).join(", ")}).`, ...(novas.length ? [`Nos pinteiros: ${novas.map((c) => `${c.local} com ${c.semana} semanas`).join(", ")}.`] : [])], faca: "Compare a sobra destes lotes com a dos outros antes de decidir.", ir: "" });
+    return r.sort((a, b) => b.nivel - a.nivel || !!a.local - !!b.local || (b.custa || 0) - (a.custa || 0) || (b.perda || 0) - (a.perda || 0));
+  }
+
+  // Chamados: quanto tempo cada um está aberto, o que mais dá problema e como foi resolvido da última vez.
+  const situacao = (o) => o.resolvido ? "resolvido" : o.andamento ? "andamento" : "aberto";
+  function chamados(S, hoje, n) {
+    const ini = somaDias(hoje, 1 - n), v = S.oco.filter((o) => o.data >= ini && o.data <= hoje), por = {}, onde = {};
+    for (const o of v) { por[o.tipo] = (por[o.tipo] || 0) + 1; if (o.local) onde[o.local] = (onde[o.local] || 0) + 1; }
+    const ordem = (x) => Object.entries(x).sort((a, b) => b[1] - a[1]);
+    return { total: v.length, abertos: S.oco.filter((o) => !o.resolvido).length, porTipo: ordem(por), porLocal: ordem(onde), tempo: meio(v.filter((o) => o.resolvido).map((o) => diasEntre(o.data, o.resolvido))) };
+  }
+  const solucoes = (S, tipo) => S.oco.filter((o) => o.tipo === tipo && o.resolvido && o.solucao).slice(0, 3);
+
+  // Quem compra: caixas, preço médio e o que falta receber.
+  function clientes(S, fim, n) {
+    const ini = somaDias(fim, 1 - n), m = {};
+    for (const c of S.cargas) {
+      const nome = c.cliente || c.cidade; if (!nome) continue;
+      const x = m[nome] ??= { nome, cargas: 0, caixas: 0, valor: 0, caixasPagas: 0, receber: 0 };
+      if (c.valor && !c.pago) x.receber += c.valor;
+      if (c.data < ini || c.data > fim) continue;
+      const cx = somaTipos(c) / CAIXA; x.cargas++; x.caixas += cx; x.valor += c.valor || 0; if (c.valor) x.caixasPagas += cx;
+    }
+    return Object.values(m).filter((x) => x.cargas || x.receber).map((x) => ({ ...x, preco: x.caixasPagas ? x.valor / x.caixasPagas : null })).sort((a, b) => b.caixas - a.caixas);
+  }
+
+  // O que o fiscal costuma olhar e o próprio sistema já sabe responder.
+  function fiscal(S, hoje) {
+    const r = [], add = (ok, texto, ir) => r.push({ ok, texto, ir }), mes = somaDias(hoje, -30), ano = somaDias(hoje, -365);
+    const agua = [...S.tar.filter((t) => /água/i.test(t.titulo) && /an[aá]lise/i.test(t.titulo)).map((t) => t.ultimo || t.feito)].filter(Boolean).sort().at(-1);
+    add(agua >= ano, agua ? `Análise da água: a última foi em ${br(agua)}` : "Análise da água: nenhuma marcada como feita", "tarefas");
+    const vis = S.vis.filter((v) => v.data >= mes), sem = vis.filter((v) => v.placa && !v.desinfetado).length;
+    add(vis.length > 0 && !sem, vis.length ? `Visitas: ${vis.length} em 30 dias${sem ? `, ${sem} com veículo sem desinfecção marcada` : ""}` : "Visitas: nenhuma anotada em 30 dias", "visitas");
+    const falta = S.trat.filter((t) => t.carencia == null && t.tipo !== "Limpeza e desinfecção").length;
+    add(!falta, falta ? `Tratamentos: ${falta} sem carência informada` : `Tratamentos: ${S.trat.length} anotado${S.trat.length === 1 ? "" : "s"}, todos com carência`, "tratamentos");
+    const praga = S.trat.filter((t) => ["Ratos", "Moscas", "Ácaro e piolho"].includes(t.tipo)).map((t) => t.fim || t.inicio).concat(S.tar.filter((t) => /rato|praga|mosca/i.test(t.titulo)).map((t) => t.ultimo || t.feito)).filter(Boolean).sort().at(-1);
+    add(praga >= mes, praga ? `Controle de pragas: o último foi em ${br(praga)}` : "Controle de pragas: nada anotado", "tarefas");
+    const venc = S.doc.filter((d) => d.vence && d.vence < hoje);
+    add(S.doc.length > 0 && !venc.length, !S.doc.length ? "Documentos: nenhum guardado aqui ainda" : venc.length ? `Documentos: ${venc.length} vencido${venc.length > 1 ? "s" : ""}` : `Documentos: ${S.doc.length} guardado${S.doc.length > 1 ? "s" : ""}, nenhum vencido`, "fiscalizacao");
+    return r;
+  }
+
   // Tudo o que pede atenção, em uma lista só. "ir" é a tela que resolve.
   function pendencias(S, dia, hoje) {
     const p = [], t = resumo(S, dia);
     for (const a of t.avisos) p.push({ ...a, ir: "g-" + a.local });
     // Queda em vários ao mesmo tempo costuma ter uma causa só, fora do galinheiro.
     const juntos = t.avisos.filter((a) => a.tipo === "postura").map((a) => a.local);
-    if (juntos.length >= 3) p.push({ local: "", nivel: 2, texto: `A postura caiu em ${juntos.length} galinheiros no mesmo dia (${juntos.join(", ")}). Procure algo em comum: ração, água, energia ou calor`, ir: "relatorio" });
-    for (const o of S.oco) if (!o.resolvido) p.push({ local: o.local, nivel: o.urgencia, texto: `${o.tipo}: ${o.texto || "sem descrição"}`, ir: "problemas" });
+    if (juntos.length >= 3) p.push({ local: "", nivel: 2, texto: `A produção caiu em ${juntos.length} galinheiros no mesmo dia (${juntos.join(", ")}). Procure algo em comum: ração, água, energia ou calor`, ir: "analise" });
+    for (const o of S.oco) if (!o.resolvido) p.push({ local: o.local, nivel: o.urgencia, texto: `${o.tipo}: ${o.texto || "sem descrição"}`, ir: "chamados" });
     for (const l of LOCAIS) { const f = carencia(S, l, hoje); if (f) p.push({ local: l, nivel: 2, texto: `Não vender os ovos até ${br(f)} (carência)`, ir: "tratamentos" }); }
     for (const x of S.tar) if (!x.feito && x.data <= hoje) { const n = diasEntre(x.data, hoje); p.push({ local: x.local, nivel: n > 7 ? 2 : 1, texto: x.titulo + (n ? `, atrasado ${n} dia${n > 1 ? "s" : ""}` : ", para hoje"), ir: "tarefas" }); }
+    for (const x of S.doc) { const n = x.vence ? diasEntre(hoje, x.vence) : 99; if (n <= 30) p.push({ local: "", nivel: n <= 7 ? 2 : 1, texto: `${x.nome} ${n < 0 ? `venceu há ${dias(-n)}` : n ? `vence em ${dias(n)}` : "vence hoje"}`, ir: "fiscalizacao" }); }
+    for (const x of S.cargas) if (vencida(x, hoje)) p.push({ local: "", nivel: 1, texto: `${x.cliente || x.cidade || "Carga"}: R$ ${fmt(x.valor, 2)} venceu há ${dias(diasEntre(x.vence, hoje))}`, ir: "cargas" });
     const r = racao(S, hoje);
     if (r?.dias != null && r.dias <= 5) p.push({ local: "", nivel: r.dias <= 2 ? 2 : 1, texto: r.kg <= 0 ? "Pela conta, a ração acabou. Confira o estoque" : r.dias < 1 ? "Pela conta, a ração acaba hoje" : `Ração para mais ${r.dias} dia${r.dias === 1 ? "" : "s"}`, ir: "racao" });
     return p.sort((a, b) => b.nivel - a.nivel);
@@ -355,7 +459,7 @@
 
   function textoResumo(S, dia) {
     const t = resumo(S, dia), l = [`*Granja, ${br(dia)}*`, `Ovos: ${fmt(t.ovos)} (${caixas(t.ovos)})`];
-    if (t.postura != null) l.push(`Postura (média de 3 dias): ${fmt(tendenciaGranja(S, dia), 1)}%`);
+    if (t.postura != null) l.push(`Produção (média de 3 dias): ${fmt(tendenciaGranja(S, dia), 1)}%`);
     l.push(`Sujos: ${fmt(t.ruins)}${t.ruinsPct != null ? ` (${fmt(t.ruinsPct, 1)}%)` : ""}`, `Aves mortas: ${fmt(t.mortas)}`);
     if (t.gramas != null) l.push(`Ração: ${fmt(t.racao)} kg (${fmt(t.gramas)} g por ave)`);
     if (t.custoDuzia) l.push(`Custo de ração por dúzia: R$ ${fmt(t.custoDuzia, 2)}`);
@@ -369,7 +473,7 @@
   function exemplo(hoje) {
     let semente = 7;
     const sorte = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
-    const S = { lotes: [], dias: {}, cargas: [], oco: [], trat: [], tar: [], rac: [], vis: [], cfg: { precoRacao: 1.9, precoCaixa: 190, precoSujo: 90, racaoInicial: { kg: 82000, data: somaDias(hoje, -45) }, ovosContados: { data: somaDias(hoje, -14), comercial: 90 * CAIXA, sujo: 6 * CAIXA } } };
+    const S = { lotes: [], dias: {}, cargas: [], oco: [], trat: [], tar: [], rac: [], vis: [], doc: [], cfg: { contato: { nome: "Dono (exemplo)", tel: "+55 69 0000-0000", email: "granja@exemplo.com" }, precoRacao: 1.9, precoCaixa: 190, precoSujo: 90, racaoInicial: { kg: 82000, data: somaDias(hoje, -45) }, ovosContados: { data: somaDias(hoje, -14), comercial: 90 * CAIXA, sujo: 6 * CAIXA } } };
     const inicio = somaDias(hoje, -45);
     GALINHEIROS.forEach((g, i) => {
       const semanas = 26 + ((i * 11) % 50), linhagem = i % 3 ? "vermelha" : "branca";
@@ -400,19 +504,23 @@
       const f = [["Porto Velho", "Mercado exemplo 1"], ["Ariquemes", "Distribuidora exemplo"], ["Cacoal", "Mercado exemplo 2"], ["Vilhena", "Padaria exemplo"]][k % 4];
       const c = { id: "ex" + k, data: d, cidade: f[0], cliente: f[1], caminhao: "Caminhão " + ((k % 3) + 1), pago: k < 11 };
       c.comercial = Math.floor(((dia.ovos - dia.ruins) * 0.98) / CAIXA) * CAIXA; c.sujo = Math.floor((dia.ruins * 0.9) / CAIXA) * CAIXA;
-      c.valor = Math.round((c.comercial * 190 + c.sujo * 90) / CAIXA); S.cargas.push(c);
+      c.valor = Math.round((c.comercial * (188 + (k % 4) * 2) + c.sujo * 90) / CAIXA); c.nf = String(1200 + k); c.vence = somaDias(d, k === 11 ? 1 : 15); S.cargas.push(c);
     }
     for (let k = 40; k > 0; k -= 5) S.rac.push({ id: "ex" + k, data: somaDias(hoje, -k), kg: k === 5 ? 34000 : 39500, valor: 74000, fornecedor: "Nossa fábrica" });
     S.oco.push({ id: "ex1", local: "B4", tipo: "Aves doentes", urgencia: 2, texto: "Aves quietas e com a crista pálida no fundo", data: somaDias(hoje, -1) },
-      { id: "ex2", local: "A2", tipo: "Água", urgencia: 1, texto: "Bebedouro pingando na terceira fila", data: somaDias(hoje, -2) },
+      { id: "ex2", local: "A2", tipo: "Água", urgencia: 1, texto: "Bebedouro pingando na terceira fila", data: somaDias(hoje, -2), andamento: somaDias(hoje, -1), resp: "Funcionário exemplo" },
+      { id: "ex4", local: "B2", tipo: "Água", urgencia: 2, texto: "Metade da linha sem água", data: somaDias(hoje, -16), resolvido: somaDias(hoje, -16), solucao: "Filtro entupido, limpo e trocado" },
+      { id: "ex5", local: "A6", tipo: "Água", urgencia: 1, texto: "Bico vazando", data: somaDias(hoje, -24), resolvido: somaDias(hoje, -21), solucao: "Trocado o bico" },
       { id: "ex3", local: "B7", tipo: "Equipamento", urgencia: 1, texto: "Ventilador fazendo barulho", data: somaDias(hoje, -9), resolvido: somaDias(hoje, -7), solucao: "Trocado o rolamento" });
     S.trat.push({ id: "ex1", locais: ["A5"], tipo: "Remédio", produto: "Produto exemplo", inicio: somaDias(hoje, -4), fim: somaDias(hoje, -1), carencia: 5, responsavel: "Veterinária exemplo" },
       { id: "ex2", locais: ["P1"], tipo: "Vacina", produto: "Vacina exemplo", inicio: somaDias(hoje, -12), fim: somaDias(hoje, -12), carencia: 0 });
     S.tar.push({ id: "ex1", titulo: "Conferir iscas de rato", local: "", data: hoje, repete: 15 }, { id: "ex2", titulo: "Procurar ácaro e piolho", local: "B9", data: somaDias(hoje, 3), repete: 30 });
-    S.vis.push({ id: "ex1", data: somaDias(hoje, -5), nome: "Entrega de ração (exemplo)", placa: "ABC1D23", origem: "Presidente Médici", motivo: "Ração" });
+    S.tar.push({ id: "ex3", titulo: "Análise da água", local: "", data: somaDias(hoje, 190), repete: 365, ultimo: somaDias(hoje, -175) });
+    S.doc.push({ id: "ex1", nome: "Responsável técnico (ART)", orgao: "CRMV", numero: "exemplo", vence: somaDias(hoje, 22) }, { id: "ex2", nome: "Cadastro ou registro na IDARON", orgao: "IDARON", numero: "exemplo", vence: somaDias(hoje, 240) });
+    S.vis.push({ id: "ex1", data: somaDias(hoje, -5), nome: "Entrega de ração (exemplo)", placa: "ABC1D23", origem: "Presidente Médici", motivo: "Ração", desinfetado: true });
     return S;
   }
 
-  const G = { BLOCOS, LOCAIS, GALINHEIROS, PINTEIROS, TIPOS, TRATOS, PROBLEMAS, serie, escala, conferir, mortes72h, fimCarencia, carencia, racao, periodo, pendencias, LIMITES, CURVAS, CAIXA, tendencia, tendenciaGranja, degrau, iso, somaDias, diasEntre, numero, fmt, caixas, loteEm, registro, calcular, media, esperado, avisos, resumo, mediaGranja, ultimoDia, somaTipos, estoque, br, textoResumo, exemplo };
+  const G = { BLOCOS, LOCAIS, GALINHEIROS, PINTEIROS, TIPOS, TRATOS, PROBLEMAS, DOCUMENTOS, decisoes, chamados, situacao, solucoes, clientes, fiscal, vencida, dias, serie, escala, conferir, mortes72h, fimCarencia, carencia, racao, periodo, pendencias, LIMITES, CURVAS, CAIXA, tendencia, tendenciaGranja, degrau, iso, somaDias, diasEntre, numero, fmt, caixas, loteEm, registro, calcular, media, esperado, avisos, resumo, mediaGranja, ultimoDia, somaTipos, estoque, br, textoResumo, exemplo };
   if (typeof module !== "undefined") module.exports = G; else raiz.Granja = G;
 })(this);
