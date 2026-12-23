@@ -1,39 +1,34 @@
 // Desenha a foto (PNG) da granja ou de alguns galinheiros, para mandar no WhatsApp.
 {
 const G = Granja, { fmt } = G, W = 1080, M = 48;
-const COR = { azul: "#2f3190", vermelho: "#e31e27", amarelo: "#ffc93a", tinta: "#17193d", leve: "#565a78", linha: "#dcdfee", urgente: "#d3141d", telhado: "#2f3190", faixa: "#d5e8c4", pasto: "#dfeecf", vazio: "#cfdcc4" };
-const C = "Archivo,system-ui,sans-serif", T = C; // T: títulos e números, na largura maior
+const COR = { ponto: "#c62419", linhaGraf: "#d9661a", amarelo: "#ffc629", tinta: "#2b1608", leve: "#6d5646", linha: "#ebe0d6", urgente: "#c62419", telhado: "#d9661a", faixa: "#ffe9ad", patio: "#fff1cf", vazio: "#f3e2bd" };
+const C = "Barlow,system-ui,sans-serif", T = '"Barlow Semi Condensed",Barlow,sans-serif'; // T: títulos e números
 const pc = (v) => v == null ? "–" : fmt(v, 1) + "%", rs = (v) => v == null ? "–" : `${v < 0 ? "−" : ""}R$ ${fmt(Math.abs(v))}`, curto = (d) => G.br(d).slice(0, 5);
 
-// A logo vem do desenho que já está na página, e a grama é riscada folha por folha.
-function logo(c, x, y, larg) {
-  const e = larg / 4040; c.save(); c.translate(x, y); c.scale(e, e); c.translate(-280, 1318); c.scale(1, -1);
-  document.querySelectorAll("#logo path").forEach((p, i) => { c.fillStyle = i ? COR.vermelho : COR.azul; c.fill(new Path2D(p.getAttribute("d"))); }); c.restore();
-}
-function grama(c, x, base, larg, alt) {
-  let s = 5; const acaso = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (const [cor, k] of [["#8fbf6a", 1], ["#5aa33f", 0.85], ["#3c8a2e", 0.62]]) {
-    c.fillStyle = cor; c.beginPath();
-    for (let i = x; i < x + larg; i += 7) { const h = alt * k * (0.45 + acaso() * 0.55), t = (acaso() - 0.5) * 20, b = 3 + acaso() * 2; c.moveTo(i - b, base); c.quadraticCurveTo(i + t * 0.3, base - h * 0.55, i + t, base - h); c.quadraticCurveTo(i + b + t * 0.3, base - h * 0.5, i + b, base); }
-    c.fill();
-  }
-}
+// A logo é a mesma da página: transforma o desenho em imagem uma vez só.
+let galinha;
+const carregarLogo = () => galinha ||= new Promise((ok) => {
+  const s = document.getElementById("logo"), i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null);
+  i.src = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 200 200">${s.innerHTML}</svg>`);
+});
 
-function pintar(c, S, { locais, dias, fim, dinheiro, hoje, demo }) {
+function pintar(c, S, marca, { locais, dias, fim, dinheiro, hoje, demo }) {
   const toda = !locais.length, ls = toda ? G.GALINHEIROS.filter((l) => G.loteEm(S, l, fim)) : G.GALINHEIROS.filter((l) => locais.includes(l)), um = ls.length === 1 ? ls[0] : null, ini = G.somaDias(fim, 1 - dias);
   const linhas = G.periodo(S, fim, dias).filter((x) => ls.includes(x.local)), por = Object.fromEntries(linhas.map((x) => [x.local, x])), s = (k) => linhas.reduce((t, x) => t + (x[k] || 0), 0), razao = (a, b, k = 1) => s(b) ? (s(a) / s(b)) * k : null;
   let y = 0;
-  const txt = (t, x, yy, { f = 28, n = 400, cor = COR.tinta, a = "left", fam = C, max } = {}) => { if ("fontStretch" in c) c.fontStretch = fam && n >= 700 ? "semi-expanded" : "normal"; c.font = `${n} ${f}px ${fam}`; c.fillStyle = cor; c.textAlign = a; while (max && f > 16 && c.measureText(t).width > max) c.font = `${n} ${--f}px ${fam}`; c.fillText(t, x, yy); };
+  const txt = (t, x, yy, { f = 28, n = 400, cor = COR.tinta, a = "left", fam = C, max } = {}) => { c.font = `${n} ${f}px ${fam}`; c.fillStyle = cor; c.textAlign = a; while (max && f > 16 && c.measureText(t).width > max) c.font = `${n} ${--f}px ${fam}`; c.fillText(t, x, yy); };
   const quebrar = (t, larg) => { const r = [""]; for (const p of String(t).split(/\s+/)) { const j = r.at(-1) ? r.at(-1) + " " + p : p; if (c.measureText(j).width > larg && r.at(-1)) r.push(p); else r[r.length - 1] = j; } return r; };
   const titulo = (t) => { y += 66; txt(t, M, y, { f: 40, n: 700, fam: T }); y += 22; };
   const risco = (yy, cor = COR.linha) => { c.fillStyle = cor; c.fillRect(M, yy, W - 2 * M, 2); };
 
   c.fillStyle = "#fff"; c.fillRect(0, 0, W, 6000);
-  logo(c, W - M - 410, 34, 410); grama(c, 0, 186, W, 34); c.fillStyle = COR.azul; c.fillRect(0, 186, W, 6);
-  txt(um ? `Galinheiro ${um}` : toda ? "Granja toda" : `Galinheiros ${ls.join(", ")}`, M, 88, { f: 56, n: 700, cor: COR.azul, max: W - 2 * M - 440 });
+  c.fillStyle = COR.tinta; c.fillRect(0, 0, W, 172);
+  if (marca) c.drawImage(marca, W - M - 316, 24, 124, 124);
+  txt("Granja", W - M - 176, 88, { f: 62, n: 700, fam: T, cor: "#fff" }); txt("Presidente", W - M - 176, 126, { f: 33, n: 600, cor: COR.amarelo });
+  txt(um ? `Galinheiro ${um}` : toda ? "Granja toda" : `Galinheiros ${ls.join(", ")}`, M, 88, { f: 56, n: 700, fam: T, cor: "#fff", max: W - 2 * M - 350 });
   const sem = um && G.calcular(S, um, fim).semana;
-  txt((dias === 1 ? G.br(fim) : `${curto(ini)} a ${G.br(fim)}, ${dias} dias`) + (sem != null && um ? `, ${sem} semanas de vida` : "") + (demo ? " (exemplo, dados inventados)" : ""), M, 136, { f: 32, n: 500, max: W - 2 * M - 440 });
-  y = 196;
+  txt((dias === 1 ? G.br(fim) : `${curto(ini)} a ${G.br(fim)}, ${dias} dias`) + (sem != null && um ? `, ${sem} semanas de vida` : "") + (demo ? " (exemplo, dados inventados)" : ""), M, 134, { f: 31, n: 500, cor: "#f0dfd0", max: W - 2 * M - 350 });
+  y = 180;
 
   // Números grandes, três por linha
   const g = razao("racao", "avesRacao", 1000), nums = [
@@ -48,7 +43,7 @@ function pintar(c, S, { locais, dias, fim, dinheiro, hoje, demo }) {
   if (!um) {
     const filas = toda ? [[G.BLOCOS[0].locais], [G.BLOCOS[1].locais], [G.BLOCOS[2].locais, G.BLOCOS[3].locais]] : [0, 9, 18].map((i) => [ls.slice(i, i + 9)]).filter((f) => f[0].length);
     const p = 24, cel = (W - 2 * M - 2 * p) / 9, alt = 138, h = filas.length * alt + 2 * p - 14, larg = toda ? W - 2 * M : Math.min(9, ls.length) * cel + 2 * p;
-    y += 14; c.fillStyle = COR.pasto; c.beginPath(); c.roundRect(M, y, larg, h + 26, 12); c.fill(); c.save(); c.clip(); grama(c, M, y + h + 26, larg, 32); c.restore();
+    y += 14; c.fillStyle = COR.patio; c.beginPath(); c.roundRect(M, y, larg, h, 18); c.fill();
     filas.forEach((f, k) => {
       let x = M + p; const yy = y + p + k * alt;
       f.forEach((b, j) => { if (j) x += cel; for (const l of b) {
@@ -60,7 +55,7 @@ function pintar(c, S, { locais, dias, fim, dinheiro, hoje, demo }) {
         x += cel;
       } });
     });
-    y += h + 66; txt(`O número é a produção${dias === 1 ? ", na média de 3 dias. Amarelo pede atenção e vermelho é urgente." : "."}`, M, y, { f: 25, cor: COR.leve }); y += 4;
+    y += h + 40; txt(`O número é a produção${dias === 1 ? ", na média de 3 dias. Amarelo pede atenção e vermelho é urgente." : "."}`, M, y, { f: 25, cor: COR.leve }); y += 4;
   }
 
   // Gráfico
@@ -71,15 +66,15 @@ function pintar(c, S, { locais, dias, fim, dinheiro, hoje, demo }) {
     const { a, b, passo } = G.escala([...pts.map((p) => p.v), ...faixa.flatMap((f) => [f[1], f[2]])], 5), topo = y + 14, hh = 260, X = (i) => M + 84 + (i / (nd - 1)) * (W - 2 * M - 210), Y = (v) => topo + hh - ((v - a) / (b - a)) * hh;
     if (faixa.length > 1) { c.fillStyle = COR.faixa; c.beginPath(); faixa.forEach((f) => c.lineTo(X(f[0]), Y(f[2]))); [...faixa].reverse().forEach((f) => c.lineTo(X(f[0]), Y(f[1]))); c.fill(); }
     for (let v = a; v <= b; v += passo) { c.fillStyle = COR.linha; c.fillRect(X(0), Y(v), X(nd - 1) - X(0), 2); txt(fmt(v) + "%", M, Y(v) + 9, { f: 26, cor: COR.leve }); }
-    c.strokeStyle = COR.azul; c.lineWidth = 6; c.lineJoin = "round"; c.beginPath(); pts.forEach((p, i) => (i && pts[i - 1].i === p.i - 1 ? c.lineTo(X(p.i), Y(p.v)) : c.moveTo(X(p.i), Y(p.v)))); c.stroke();
-    const u = pts.at(-1); c.fillStyle = COR.vermelho; c.beginPath(); c.arc(X(u.i), Y(u.v), 10, 0, 7); c.fill(); txt(pc(u.v), X(u.i) + 20, Y(u.v) + 11, { f: 32, n: 700, fam: T });
+    c.strokeStyle = COR.linhaGraf; c.lineWidth = 6; c.lineJoin = "round"; c.beginPath(); pts.forEach((p, i) => (i && pts[i - 1].i === p.i - 1 ? c.lineTo(X(p.i), Y(p.v)) : c.moveTo(X(p.i), Y(p.v)))); c.stroke();
+    const u = pts.at(-1); c.fillStyle = COR.ponto; c.beginPath(); c.arc(X(u.i), Y(u.v), 10, 0, 7); c.fill(); txt(pc(u.v), X(u.i) + 20, Y(u.v) + 11, { f: 32, n: 700, fam: T });
     y = topo + hh + 38; txt(curto(G.somaDias(fim, 1 - nd)), X(0), y, { f: 26, cor: COR.leve }); txt(curto(fim), X(nd - 1), y, { f: 26, cor: COR.leve, a: "right" });
   }
 
   // Tabela: um galinheiro mostra os dias; vários mostram um por linha
   const comS = !um && dinheiro && linhas.some((x) => x.sobra != null), cab = [um ? "Dia" : "Local", ...(um ? [] : ["Aves"]), "Caixas", "Sujos", "Produção", "Mortas", "Ração kg", ...(comS ? ["Sobra R$"] : [])], corpo = [];
   if (um) for (let i = 0; i < Math.max(7, dias); i++) { const d = G.somaDias(fim, -i), k = G.calcular(S, um, d); if (k.r) corpo.push([curto(d), k.r.ovos != null ? fmt(k.r.ovos / 360, 1) : "–", k.r.sujos != null ? fmt(k.r.sujos / 360, 1) : "–", pc(G.tendencia(S, um, d)?.v), fmt(k.r.mortas), fmt(k.r.racao)]); }
-  else for (const l of ls) { const x = por[l]; corpo.push(x ? [l, fmt(x.aves), fmt(x.ovos / 360, 1), fmt(x.ruins / 360, 1), pc(dias === 1 ? G.tendencia(S, l, fim)?.v : x.postura), fmt(x.mortas), fmt(x.racao), ...(comS ? [x.sobra == null ? "–" : rs(x.sobra).replace("R$ ", "")] : [])] : [l, fmt(G.calcular(S, l, fim).aves), "", "falta lançar"]); }
+  else for (const l of ls) { const x = por[l]; corpo.push(x ? [l, fmt(x.aves), fmt(x.ovos / 360, 1), fmt(x.ruins / 360, 1), pc(dias === 1 ? G.tendencia(S, l, fim)?.v : x.postura), fmt(x.mortas), x.racao ? fmt(x.racao) : "–", ...(comS ? [x.sobra == null ? "–" : rs(x.sobra).replace("R$ ", "")] : [])] : [l, fmt(G.calcular(S, l, fim).aves), "", "falta lançar"]); }
   if (corpo.length) {
     titulo(um ? "Dia a dia" : "Cada galinheiro");
     const lx = (W - 2 * M - 90) / (cab.length - 1), px = (i) => i ? M + 90 + i * lx : M;
@@ -108,9 +103,9 @@ function pintar(c, S, { locais, dias, fim, dinheiro, hoje, demo }) {
 
 // Desenha numa tela grande e recorta na altura certa. Devolve o PNG pronto.
 async function fazer(alvo, S, op) {
-  try { await Promise.race([Promise.all([`400 30px ${C}`].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1500))]); } catch { }
+  try { await Promise.race([Promise.all([`400 30px ${C}`, `500 30px ${C}`, `600 30px ${C}`, `700 60px ${T}`].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1500))]); } catch { }
   const t = document.createElement("canvas"); t.width = W; t.height = 6000;
-  const h = Math.ceil(pintar(t.getContext("2d"), S, op));
+  const h = Math.ceil(pintar(t.getContext("2d"), S, await carregarLogo(), op));
   alvo.width = W; alvo.height = h; alvo.getContext("2d").drawImage(t, 0, 0); t.width = t.height = 0;
   return new Promise((r) => alvo.toBlob(r, "image/png"));
 }

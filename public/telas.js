@@ -33,7 +33,7 @@ function mapa(dia, como, escolhido) {
     return `<button class="g ${!c.lote || !c.r ? "falta" : n ? "n" + n : ""}" id="m-${l}" data-a="${como === "ver" ? "ver" : "escolher"}" data-l="${l}" aria-label="${nomeLocal(l)}: ${dito}" ${escolhido === l ? 'aria-pressed="true"' : ""} ${como === "lancar" && !c.lote ? "disabled" : ""}><span><b>${l}${n ? "!" : ""}</b>${v}</span></button>`;
   };
   const f = (b) => `<div class="fila"><h3>${b.nome}</h3><div>${b.locais.map(g).join("")}</div></div>`, [b, a, c, p] = G.BLOCOS;
-  return `<div class="mapa"><div class="casas">${f(b)}${f(a)}<div class="canto">${f(c)}${f(p)}</div></div>${como === "ver" ? "<p>O número é a produção: quantos ovos para cada 100 galinhas. Amarelo pede atenção, vermelho é urgente.</p>" : ""}<div class="grama"></div></div>`;
+  return `<div class="mapa"><div class="casas">${f(b)}${f(a)}<div class="canto">${f(c)}${f(p)}</div></div>${como === "ver" ? "<p>O número é a produção: quantos ovos para cada 100 galinhas. Amarelo pede atenção, vermelho é urgente.</p>" : ""}</div>`;
 }
 
 const num = (v, r, s = "") => `<div><span class="n">${v}</span>${r}${s ? `<br><span class="leve">${s}</span>` : ""}</div>`;
@@ -57,9 +57,9 @@ function telaHoje() {
   const curtos = p.slice(0, 6), resto = p.slice(6), dizem = dono() ? G.decisoes(S, dia, 7) : [];
   const fazer = `<section><h2>O que fazer</h2>${t.faltam.length ? `<button class="item n1" data-a="lancarDia" data-d="${dia}"><b>${t.faltam.length}</b><span>Falta lançar: ${t.faltam.join(", ")}</span></button>` : ""}<div>${itens(curtos)}</div>${resto.length ? `<details><summary>Ver mais ${resto.length}</summary>${itens(resto)}</details>` : ""}${!p.length && !t.faltam.length ? "<p>Nada pendente.</p>" : ""}</section>`;
   return `<div class="pilha"><h1>${titulo}</h1><div class="lin"><button class="sec" data-a="diaMenos" aria-label="Dia anterior">‹</button><input type="date" id="painel-dia" value="${dia}" max="${hoje()}" aria-label="Dia" style="width:auto;flex:0 1 170px"><button class="sec" data-a="diaMais" aria-label="Próximo dia" ${dia >= hoje() ? "disabled" : ""}>›</button><button data-a="foto" data-l="">Compartilhar foto</button><button class="sec" data-a="copiar">Copiar como texto</button></div></div>
-  <div class="painel">${mapa(dia, "ver")}
-  <div class="nums">${num(emCaixas(t.ovos), "de ovos colhidos", `${fmt(t.ovos)} ovos`)}${num(p3 != null ? fmt(p3, 1) + "%" : "–", "de produção, em 3 dias", mudanca(p3, m("postura"), 1, " pontos"))}${num(fmt(t.mortas), "aves mortas", mudanca(t.mortas, m("mortas"), 0))}${num(t.ruinsPct != null ? fmt(t.ruinsPct, 1) + "%" : "–", "de ovos sujos", `${fmt(t.ruins)} ovos`)}</div></div>
-  ${dono() ? `<div class="lado">${fazer}<section><div><h2>O que os números dizem</h2><p class="leve">Últimos 7 dias contra os 7 de antes.</p></div><div>${dizem.slice(0, 3).map(diz).join("") || "<p>Nenhum galinheiro saiu do comum nos últimos 7 dias.</p>"}</div><div><button class="sec" data-a="ir" data-h="analise">Ver a análise completa</button></div></section></div>` : fazer}
+  <div class="nums">${num(emCaixas(t.ovos), "de ovos colhidos", `${fmt(t.ovos)} ovos`)}${num(p3 != null ? fmt(p3, 1) + "%" : "–", "de produção, em 3 dias", mudanca(p3, m("postura"), 1, " pontos"))}${num(fmt(t.mortas), "aves mortas", mudanca(t.mortas, m("mortas"), 0))}${num(t.ruinsPct != null ? fmt(t.ruinsPct, 1) + "%" : "–", "de ovos sujos", `${fmt(t.ruins)} ovos`)}</div>
+  <div class="lado" id="hoje-mapa">${mapa(dia, "ver")}${fazer}</div>
+  ${dono() ? `<section><div><h2>O que os números dizem</h2><p class="leve">Últimos 7 dias contra os 7 de antes.</p></div><div class="dizem">${dizem.slice(0, 3).map(diz).join("") || "<p>Nenhum galinheiro saiu do comum nos últimos 7 dias.</p>"}</div><div><button class="sec" data-a="ir" data-h="analise">Ver a análise completa</button></div></section>` : ""}
   <section><h2>Produção em 30 dias</h2><svg class="graf" data-graf="granja" data-dia="${dia}" role="img" aria-label="Produção da granja nos últimos 30 dias"></svg><p class="leve">Toque no gráfico para ver cada dia.</p></section>`;
 }
 
@@ -121,7 +121,7 @@ function telaChamados() {
   const reg = (o) => { const e = G.situacao(o); return `<div class="reg"><b>${o.local || "Granja toda"}: ${esc(o.tipo)}${o.urgencia > 1 && !o.resolvido ? ", urgente" : ""}</b><span>${esc(o.texto)}</span><span class="leve"><span class="estado ${e}">${ESTADOS[e]}</span>${e === "andamento" ? `${o.resp ? ` com ${esc(o.resp)}` : ""}, aberto${tempo(o)}` : tempo(o)}. ${G.br(o.data)}</span>${o.solucao ? `<span>Solução: ${esc(o.solucao)}</span>` : ""}${est.resolver === o.id ? `<form id="f-resolver">${texto("z-solucao", "O que resolveu?", "", "ajuda quando acontecer de novo", 200)}<div class="lin"><button type="submit">Fechar chamado</button><button type="button" class="sec" data-a="resolver" data-id="">Cancelar</button></div></form>` : `<div class="lin">${o.resolvido ? "" : `${o.andamento ? "" : `<button data-a="comecar" data-id="${esc(o.id)}">Vou cuidar</button>`}<button ${o.andamento ? "" : 'class="sec"'} data-a="resolver" data-id="${esc(o.id)}">Resolvido</button>`}<button class="sec" data-a="editar" data-id="${esc(o.id)}">Abrir</button></div>`}</div>`; };
   return `<h1>${abertos.length ? `${abertos.length} chamado${abertos.length > 1 ? "s" : ""} aberto${abertos.length > 1 ? "s" : ""}` : "Nenhum chamado aberto"}</h1>${abas(ABAS_CHAMADOS, "chamados")}
   <div class="duas"><section><h2>Para resolver</h2><div>${abertos.map(reg).join("") || "<p>Nada aberto.</p>"}</div>${velhos.length ? `<details><summary>Resolvidos (${velhos.length})</summary>${velhos.slice(0, 50).map(reg).join("")}</details>` : ""}${c.total ? `<p class="leve">Em 90 dias: ${c.total} chamado${c.total > 1 ? "s" : ""}. O que mais aparece é ${esc(c.porTipo[0][0].toLowerCase())}.${c.tempo != null ? ` Em geral, ${c.tempo < 1 ? "resolve no mesmo dia" : `leva ${G.dias(Math.round(c.tempo))} para resolver`}.` : ""}</p>` : ""}</section>
-  <form id="f-oco"><h2>${x ? "Corrigir chamado" : "Abrir chamado"}</h2>${escolha("o-local", "Onde", locaisOps, x ? x.local : est.novoLocal)}<fieldset><legend style="font-size:16px;font-stretch:100%;padding-bottom:4px">O que é</legend><div class="chips">${G.PROBLEMAS.map((t, i) => `<label><input type="radio" name="o-tipo" id="o-tipo-${i}" value="${t}" ${(x ? x.tipo : "") === t ? "checked" : ""}><span>${t}</span></label>`).join("")}</div></fieldset><div id="o-antes"></div>
+  <form id="f-oco"><h2>${x ? "Corrigir chamado" : "Abrir chamado"}</h2>${escolha("o-local", "Onde", locaisOps, x ? x.local : est.novoLocal)}<fieldset><legend style="font:600 16px Barlow,sans-serif;padding-bottom:4px">O que é</legend><div class="chips">${G.PROBLEMAS.map((t, i) => `<label><input type="radio" name="o-tipo" id="o-tipo-${i}" value="${t}" ${(x ? x.tipo : "") === t ? "checked" : ""}><span>${t}</span></label>`).join("")}</div></fieldset><div id="o-antes"></div>
   <label for="o-texto">O que aconteceu<textarea id="o-texto" rows="3" maxlength="400">${esc(x?.texto)}</textarea></label><div class="campos">${dataCampo("o-data", "Dia", x?.data || hoje(), "", `max="${hoje()}"`)}${escolha("o-urgencia", "Pressa", [["1", "Pode esperar"], ["2", "Urgente"]], String(x?.urgencia || 1))}${texto("o-resp", "Quem vai cuidar", x?.resp, "pode deixar vazio", 60)}</div>
   <div class="caixa ruim" id="o-aviso" ${x?.tipo === "Aves doentes" ? "" : "hidden"}><b>Morte repentina de muitas aves, falta de ar, tremor, pescoço torto ou queda forte de ovos?</b> Não mexa nas aves e avise a IDARON na hora: 0800 643 4337. Isole o galinheiro e chame o veterinário.</div>
   <div class="lin"><button type="submit">${x ? "Salvar correção" : "Abrir chamado"}</button>${x ? '<button type="button" class="sec" data-a="cancelar">Cancelar</button>' : ""}${apagar(x)}</div>${contatoDono()}</form></div>`;
@@ -132,7 +132,7 @@ function telaTratamentos() {
   return `<h1>${presos.length ? `Não vender ovos de ${presos.map((y) => y[0]).join(", ")}` : "Nenhum galinheiro em carência"}</h1>${abas(ABAS_CHAMADOS, "tratamentos")}
   ${presos.length ? `<div class="caixa ruim">${presos.map(([l, f]) => `<b>${l}</b> até ${G.br(f)}`).join("<br>")}</div>` : ""}
   <div class="duas"><form id="f-trat"><h2>${x ? "Corrigir tratamento" : "Registrar tratamento"}</h2>${escolha("t-tipo", "Tipo", G.TRATOS.map((t) => [t, t]), x?.tipo || "Vacina")}
-  <fieldset><legend style="font-size:16px;font-stretch:100%;padding-bottom:4px">Onde</legend><div class="chips">${G.LOCAIS.map((l) => `<label><input type="checkbox" id="t-l-${l}" ${marcados.includes(l) ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></fieldset>
+  <fieldset><legend style="font:600 16px Barlow,sans-serif;padding-bottom:4px">Onde</legend><div class="chips">${G.LOCAIS.map((l) => `<label><input type="checkbox" id="t-l-${l}" ${marcados.includes(l) ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></fieldset>
   ${texto("t-produto", "Produto", x?.produto)}<div class="campos">${texto("t-dose", "Dose e como aplicou", x?.dose)}${texto("t-lote", "Lote do produto", x?.lote)}</div><div class="campos">${dataCampo("t-inicio", "Primeiro dia", x?.inicio || hoje())}${dataCampo("t-fim", "Último dia", x?.fim || hoje())}</div>
   ${campo("t-carencia", "Carência para ovos (dias)", mostra(x?.carencia), "está na bula. Se não tem, escreva 0")}${texto("t-resp", "Quem receitou ou aplicou", x?.responsavel)}
   <div class="lin"><button type="submit">${x ? "Salvar correção" : "Registrar"}</button>${x ? '<button type="button" class="sec" data-a="cancelar">Cancelar</button>' : ""}${apagar(x)}</div></form>
@@ -211,7 +211,7 @@ const REGRAS = [
   "Controle de ratos e insetos com registro. Destino certo para aves mortas, esterco e ovos descartados.",
   "Ovo sujo e inteiro pode ser lavado. Ovo trincado não pode ser lavado, e trincado e sujo vai para o descarte.",
 ];
-const sinal = (ok) => `<svg viewBox="0 0 24 24" aria-hidden="true" stroke="var(${ok ? "--verde" : "--vermelho"})"><path d="${ok ? "M4 13l5 5L20 6" : "M12 4v10M12 19v.2"}"/></svg>`;
+const sinal = (ok) => `<svg viewBox="0 0 24 24" aria-hidden="true" stroke="var(${ok ? "--verde" : "--crista"})"><path d="${ok ? "M4 13l5 5L20 6" : "M12 4v10M12 19v.2"}"/></svg>`;
 function telaFiscal() {
   const S = D.S, x = S.doc.find((d) => d.id === est.abrir), f = G.fiscal(S, hoje()), perto = S.doc.filter((d) => d.vence && G.diasEntre(hoje(), d.vence) <= 30).length, faltam = G.DOCUMENTOS.filter(([t]) => !S.doc.some((d) => d.nome === t));
   const quando = (d) => { if (!d.vence) return "sem data de vencimento"; const n = G.diasEntre(hoje(), d.vence); return n < 0 ? `<span class="estado aberto">venceu há ${G.dias(-n)}</span>` : n <= 30 ? `<span class="estado aberto">vence ${n ? "em " + G.dias(n) : "hoje"}</span>` : `vence em ${G.br(d.vence)}`; };
@@ -244,7 +244,7 @@ function telaLotes() {
   }
   const g = (x) => { const y = atual(x); return `<button class="g ${y ? "" : "falta"}" id="t-${x}" data-a="lote" data-l="${x}" aria-label="${nomeLocal(x)}: ${y ? fmt(y.aves) + " aves" : "sem lote"}"><span><b>${x}</b>${y ? fmt(y.aves) : "–"}</span></button>`; };
   const f = (b) => `<div class="fila"><h3>${b.nome}</h3><div>${b.locais.map(g).join("")}</div></div>`, [b, a, c, p] = G.BLOCOS;
-  return `${voltarMais}<div class="pilha"><h1>Lotes</h1><p>Toque em um galinheiro para cadastrar ou corrigir as aves dele.</p></div><div class="mapa"><div class="casas">${f(b)}${f(a)}<div class="canto">${f(c)}${f(p)}</div></div><div class="grama"></div></div>
+  return `${voltarMais}<div class="pilha"><h1>Lotes</h1><p>Toque em um galinheiro para cadastrar ou corrigir as aves dele.</p></div><div class="mapa"><div class="casas">${f(b)}${f(a)}<div class="canto">${f(c)}${f(p)}</div></div></div>
   ${vagos.length ? `<form id="f-todos"><h2>Cadastrar vários de uma vez</h2><p>Escreva só o número de aves. Idade e linhagem você completa depois.</p><div class="campos" style="grid-template-columns:repeat(auto-fill,minmax(84px,1fr))">${vagos.map((x) => campo("v-" + x, x, "")).join("")}</div><div><button type="submit">Cadastrar os preenchidos</button></div></form>` : ""}`;
 }
 
@@ -279,11 +279,11 @@ function graficos() {
     const x = (i) => 44 + (i / (n - 1)) * (W - 108), y = (v) => H - 28 - ((v - a) / (b - a)) * (H - 58), curto = (d) => G.br(d).slice(0, 5);
     let s = "", ant = -9;
     for (let v = a; v <= b; v += passo) s += `<line x1="44" x2="${W - 64}" y1="${y(v)}" y2="${y(v)}" stroke="var(--linha)"/><text x="0" y="${y(v) + 5}">${fmt(v)}${un === "%" ? "%" : ""}</text>`;
-    if (faixa.length > 1) s += `<path d="M${faixa.map((f) => `${x(f[0])},${y(f[2])}`).join("L")}L${[...faixa].reverse().map((f) => `${x(f[0])},${y(f[1])}`).join("L")}Z" fill="light-dark(#d5e8c4,#2a3f1f)"/>`;
+    if (faixa.length > 1) s += `<path d="M${faixa.map((f) => `${x(f[0])},${y(f[2])}`).join("L")}L${[...faixa].reverse().map((f) => `${x(f[0])},${y(f[1])}`).join("L")}Z" fill="light-dark(#ffe9ad,#4a3412)"/>`;
     const linha = pts.map((p) => { const m = p.i - ant > 1 ? "M" : "L"; ant = p.i; return `${m}${x(p.i)},${y(p.v)}`; }).join(""), u = pts.at(-1);
     // Dia sozinho, sem vizinho lançado, não forma linha: vira ponto.
-    const soltos = pts.filter((p, k) => pts[k - 1]?.i !== p.i - 1 && pts[k + 1]?.i !== p.i + 1).map((p) => `<circle cx="${x(p.i)}" cy="${y(p.v)}" r="3" fill="var(--azul)"/>`).join("");
-    s += `<path d="${linha}" fill="none" stroke="var(--azul)" stroke-width="3" stroke-linejoin="round"/>${soltos}<circle cx="${x(u.i)}" cy="${y(u.v)}" r="5.5" fill="var(--logo-vermelho)"/><text x="${x(u.i) + 9}" y="${y(u.v) + 5}" style="fill:var(--ink);font-weight:600">${fmt(u.v, casas)}${un}</text><text x="44" y="${H - 6}">${curto(G.somaDias(fim, 1 - n))}</text><text x="${W - 64}" y="${H - 6}" text-anchor="end">${curto(fim)}</text><g></g>`;
+    const soltos = pts.filter((p, k) => pts[k - 1]?.i !== p.i - 1 && pts[k + 1]?.i !== p.i + 1).map((p) => `<circle cx="${x(p.i)}" cy="${y(p.v)}" r="3" fill="var(--telha)"/>`).join("");
+    s += `<path d="${linha}" fill="none" stroke="var(--telha)" stroke-width="3" stroke-linejoin="round"/>${soltos}<circle cx="${x(u.i)}" cy="${y(u.v)}" r="5.5" fill="var(--crista)"/><text x="${x(u.i) + 9}" y="${y(u.v) + 5}" style="fill:var(--ink);font-weight:600">${fmt(u.v, casas)}${un}</text><text x="44" y="${H - 6}">${curto(G.somaDias(fim, 1 - n))}</text><text x="${W - 64}" y="${H - 6}" text-anchor="end">${curto(fim)}</text><g></g>`;
     svg.innerHTML = s;
     svg.pontos = pts.map((p) => ({ x: x(p.i), y: y(p.v), texto: `${curto(p.dia)}: ${fmt(p.v, casas)}${un}` }));
   }
