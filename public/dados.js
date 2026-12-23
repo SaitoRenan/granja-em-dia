@@ -77,8 +77,9 @@
   };
   const COPIA = "/copia-dos-dados";
   const copiar = async () => { try { await (await caches.open("granja-dados")).put(COPIA, new Response(JSON.stringify({ usuario: D.eu.usuario, papel: D.eu.papel, versao, base }))); } catch { } };
+  // A cópia pode ser de uma versão anterior, sem as listas criadas depois: elas começam vazias.
   async function abrirCopia() {
-    try { const x = await (await (await caches.open("granja-dados")).match(COPIA))?.json(); if (x?.usuario === D.eu.usuario && x.papel === D.eu.papel) { ({ versao, base } = x); D.pronto = true; } } catch { }
+    try { const x = await (await (await caches.open("granja-dados")).match(COPIA))?.json(); if (x?.usuario === D.eu.usuario && x.papel === D.eu.papel) { versao = x.versao; base = { ...vazio(), ...x.base }; D.pronto = true; } } catch { }
   }
   function sairDaqui(motivo) { D.eu = null; porLocal("granja-eu", null); D.pronto = false; base = vazio(); versao = 0; D.tela = "entrar"; D.motivo = motivo || ""; D.juntar(); D.mudou(true); }
 

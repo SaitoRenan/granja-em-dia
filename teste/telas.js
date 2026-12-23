@@ -42,6 +42,8 @@ const U = "http://localhost:8787", FOTOS = process.env.FOTOS || "/tmp";
   // Fiscalização: guarda um documento vencendo e ele aparece no aviso
   await vai(d, "fiscalizacao"); await d.click("text=Responsável técnico (ART)"); await d.fill("#d-vence", await d.evaluate(() => Granja.somaDias(Granja.iso(new Date()), 10))); await env(d, "Guardar"); await titulo(d, "1 documento para renovar"); await d.waitForFunction(() => Dados.naFila() === 0); a(!/Responsável técnico/.test(await f.evaluate(() => fetch("/api/dados").then((r) => r.text()))));
   { const [y] = await Promise.all([d.waitForEvent("download"), d.click("text=Baixar os registros em Excel")]); a.match(y.suggestedFilename(), /^fiscalizacao-/); }
+  // Aparelho com a cópia guardada por uma versão anterior, sem uma das listas: precisa abrir
+  await d.evaluate(async () => { const c = await caches.open("granja-dados"), x = await (await c.match("/copia-dos-dados")).json(); delete x.base.doc; await c.put("/copia-dos-dados", new Response(JSON.stringify(x))); }); await d.reload(); await d.waitForFunction(() => window.Dados?.pronto && !Dados.tela && !/Abrindo/.test(document.getElementById("tela").textContent), null, { timeout: 8000 });
   // Arquivos e foto
   await vai(d, "mais"); await d.screenshot({ path: FOTOS + "/w-mais.png", fullPage: true }); let [x] = await Promise.all([d.waitForEvent("download"), d.click("text=Baixar tudo em Excel")]); a.match(x.suggestedFilename(), /^granja-.*xlsx$/); a.equal(fs.readFileSync(await x.path()).subarray(0, 2).toString(), "PK");
   await vai(d, "foto"); [x] = await Promise.all([d.waitForEvent("download"), d.click("text=Baixar foto")]); await x.saveAs(FOTOS + "/w-foto.png");
