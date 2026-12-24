@@ -399,14 +399,8 @@
     return r.sort((a, b) => b.nivel - a.nivel || !!a.local - !!b.local || (b.custa || 0) - (a.custa || 0) || (b.perda || 0) - (a.perda || 0));
   }
 
-  // Chamados: quanto tempo cada um está aberto, o que mais dá problema e como foi resolvido da última vez.
+  // Chamados: em que pé está cada um e como o mesmo problema foi resolvido da última vez.
   const situacao = (o) => o.resolvido ? "resolvido" : o.andamento ? "andamento" : "aberto";
-  function chamados(S, hoje, n) {
-    const ini = somaDias(hoje, 1 - n), v = S.oco.filter((o) => o.data >= ini && o.data <= hoje), por = {}, onde = {};
-    for (const o of v) { por[o.tipo] = (por[o.tipo] || 0) + 1; if (o.local) onde[o.local] = (onde[o.local] || 0) + 1; }
-    const ordem = (x) => Object.entries(x).sort((a, b) => b[1] - a[1]);
-    return { total: v.length, abertos: S.oco.filter((o) => !o.resolvido).length, porTipo: ordem(por), porLocal: ordem(onde), tempo: meio(v.filter((o) => o.resolvido).map((o) => diasEntre(o.data, o.resolvido))) };
-  }
   const solucoes = (S, tipo) => S.oco.filter((o) => o.tipo === tipo && o.resolvido && o.solucao).slice(0, 3);
 
   // Quem compra: caixas, preço médio e o que falta receber.
@@ -469,6 +463,38 @@
     return l.join("\n");
   }
 
+  // Para a comparação. O que é pior depende da medida: pouca produção é ruim, muita morte também.
+  const MENOS_E_MELHOR = ["ruinsPct", "mortas", "conversao"];
+  function ordenar(lista, medida, melhor) {
+    if (medida === "local") return [...lista].sort((a, b) => (a.local < b.local ? -1 : 1));
+    const lado = MENOS_E_MELHOR.includes(medida) === !!melhor ? 1 : -1;
+    return [...lista].sort((a, b) => a[medida] == null ? 1 : b[medida] == null ? -1 : (a[medida] - b[medida]) * lado); // sem número fica no fim
+  }
+
+  // ---------- Mensagens para o WhatsApp ----------
+  const linhaChamado = (o) => `${o.local || "Granja"}: ${o.tipo}${o.urgencia > 1 ? " (URGENTE)" : ""}${o.texto ? `. ${o.texto}` : ""}`;
+  const textoChamado = (o) => [`*Chamado na granja*`, linhaChamado(o), `Aberto em ${br(o.data)}${o.resp ? `, com ${o.resp}` : ""}`].join("\n");
+  const textoChamados = (lista) => [`*${lista.length} chamados abertos*`, ...lista.map((o) => `• ${linhaChamado(o)}${o.resp ? ` (com ${o.resp})` : ""}`)].join("\n");
+  function textoAnalise(S, fim, n) {
+    const p = periodo(S, fim, n), s = (c) => p.reduce((t, x) => t + (x[c] || 0), 0), aves = s("avesDia"), l = [`*Granja, ${n} dias até ${br(fim)}*`, `Ovos: ${caixas(s("ovos"))}`];
+    if (aves) l.push(`Produção: ${fmt((s("ovos") / aves) * 100, 1)}%`);
+    l.push(`Sujos: ${caixas(s("ruins"))}`, `Aves mortas: ${fmt(s("mortas"))}`, `Ração: ${fmt(s("racao"))} kg`);
+    const d = decisoes(S, fim, n).slice(0, 4), pior = ordenar(p.filter((x) => x.postura != null), "postura").slice(0, 3);
+    if (pior.length) l.push(`Menor produção: ${pior.map((x) => `${x.local} (${fmt(x.postura, 1)}%)`).join(", ")}`);
+    for (const x of d) l.push("", `*${x.titulo}*`, ...x.provas, ...(x.faca ? [x.faca] : []));
+    return l.join("\n");
+  }
+  function textoFiscal(S, hoje) {
+    const mes = somaDias(hoje, -30), l = [`*Granja, registros para a fiscalização, ${br(hoje)}*`, ...fiscal(S, hoje).map((i) => `${i.ok ? "✅" : "⚠️"} ${i.texto}`)];
+    const parte = (titulo, linhas) => { if (linhas.length) l.push("", `*${titulo}*`, ...linhas.slice(0, 15), ...(linhas.length > 15 ? [`e mais ${linhas.length - 15}`] : [])); };
+    parte("Documentos", S.doc.map((d) => `${d.nome}${d.numero ? `, nº ${d.numero}` : ""}${d.vence ? `, vence em ${br(d.vence)}` : ""}`));
+    parte("Visitas em 30 dias", S.vis.filter((v) => v.data >= mes).map((v) => `${br(v.data)}: ${v.nome}${v.placa ? `, ${v.placa}` : ""}${v.desinfetado ? ", desinfetado" : ""}`));
+    parte("Tratamentos em 30 dias", S.trat.filter((t) => (t.fim || t.inicio) >= mes).map((t) => `${br(t.inicio)}: ${t.tipo}, ${t.produto}, ${t.locais.join(" ")}${t.carencia ? `, carência até ${br(fimCarencia(t))}` : ""}`));
+    const mortas = LOCAIS.map((g) => [g, Object.entries(S.dias[g] || {}).reduce((t, [d, r]) => t + (d >= mes && r?.mortas || 0), 0)]).filter((x) => x[1]);
+    if (mortas.length) parte("Aves mortas em 30 dias", [`Total: ${fmt(mortas.reduce((t, x) => t + x[1], 0))}`, mortas.map(([g, n]) => `${g}: ${n}`).join(", ")]);
+    return l.join("\n");
+  }
+
   // Dados inventados para mostrar o sistema funcionando. Nunca são gravados.
   function exemplo(hoje) {
     let semente = 7;
@@ -521,6 +547,6 @@
     return S;
   }
 
-  const G = { BLOCOS, LOCAIS, GALINHEIROS, PINTEIROS, TIPOS, TRATOS, PROBLEMAS, DOCUMENTOS, decisoes, chamados, situacao, solucoes, clientes, fiscal, vencida, dias, serie, escala, conferir, mortes72h, fimCarencia, carencia, racao, periodo, pendencias, LIMITES, CURVAS, CAIXA, tendencia, tendenciaGranja, degrau, iso, somaDias, diasEntre, numero, fmt, caixas, loteEm, registro, calcular, media, esperado, avisos, resumo, mediaGranja, ultimoDia, somaTipos, estoque, br, textoResumo, exemplo };
+  const G = { BLOCOS, LOCAIS, GALINHEIROS, PINTEIROS, TIPOS, TRATOS, PROBLEMAS, DOCUMENTOS, decisoes, situacao, solucoes, clientes, fiscal, vencida, dias, serie, escala, conferir, mortes72h, fimCarencia, carencia, racao, periodo, pendencias, LIMITES, CURVAS, CAIXA, tendencia, tendenciaGranja, degrau, iso, somaDias, diasEntre, numero, fmt, caixas, loteEm, registro, calcular, media, esperado, avisos, resumo, mediaGranja, ultimoDia, somaTipos, estoque, br, textoResumo, ordenar, textoChamado, textoChamados, textoAnalise, textoFiscal, exemplo };
   if (typeof module !== "undefined") module.exports = G; else raiz.Granja = G;
 })(this);

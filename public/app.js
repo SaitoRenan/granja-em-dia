@@ -98,7 +98,7 @@ function conta() {
 document.addEventListener("input", (e) => {
   const t = e.target;
   if (t.type === "date" && ["painel-dia", "lancar-dia"].includes(t.id)) return;
-  if (["periodo", "medida", "foto-dias", "foto-l"].includes(t.name) || ["graf-local", "foto-din"].includes(t.id)) return;
+  if (["periodo", "medida", "ver-melhor", "foto-dias", "foto-l"].includes(t.name) || ["graf-local", "ver-bloco", "ver-ordem", "foto-din"].includes(t.id)) return;
   sujo = true; est.confirma = null;
   if (t.closest("#f-dia")) conta();
   if (t.name === "o-tipo") { $("o-aviso").hidden = t.value !== "Aves doentes"; $("o-antes").innerHTML = T.jaResolveu(t.value); }
@@ -110,6 +110,9 @@ document.addEventListener("change", (e) => {
   if (name === "foto-l") { est.fotoLocais = !v ? [] : e.target.checked ? [...est.fotoLocais, v] : est.fotoLocais.filter((l) => l !== v); desenhar(); return; }
   if (id === "foto-din") { est.fotoDinheiro = e.target.checked; desenhar(); return; }
   if (name === "medida") { est.medida = v; desenhar(); return; }
+  if (name === "ver-melhor") { est.melhor = v === "1"; desenhar(); return; }
+  if (id === "ver-ordem") { est.ordem = v; desenhar(); return; }
+  if (id === "ver-bloco") { est.bloco = v; desenhar(); return; }
   if (id === "graf-local") { est.grafLocal = v; desenhar(); return; }
   if (!v || v > hoje()) return;
   if (id === "painel-dia") { est.dia = v; desenhar(); }
@@ -159,9 +162,10 @@ const formularios = {
   "f-oco"() {
     const tipo = document.querySelector("[name=o-tipo]:checked")?.value, x = D.S.oco.find((o) => o.id === est.abrir);
     exigir(tipo, "Escolha o que é."); exigir(v("o-data"), "Escolha o dia.");
-    const d = { local: v("o-local"), tipo, texto: v("o-texto"), data: v("o-data"), urgencia: Number(v("o-urgencia")) };
+    const d = { local: v("o-local"), tipo, texto: v("o-texto"), data: v("o-data"), urgencia: Number(document.querySelector("[name=o-urgencia]:checked").value) };
     if (v("o-resp")) { d.resp = v("o-resp"); d.andamento = x?.andamento || hoje(); }
     if (x?.resolvido) { d.resolvido = x.resolvido; d.solucao = x.solucao || ""; }
+    est.novoChamado = false; est.novoLocal = null;
     salvarItem("oco", d, x ? "Chamado corrigido." : "Chamado aberto.");
   },
   "f-resolver"() { const id = est.resolver, s = v("z-solucao"); est.resolver = null; mudarItem("oco", id, { resolvido: hoje(), ...(s && { solucao: s }) }, "Chamado fechado."); },
@@ -248,10 +252,9 @@ document.addEventListener("submit", (e) => {
   try { formularios[e.target.id](); } catch (x) { if (x instanceof Erro) nota(x.message); else throw x; }
 });
 
-async function copiar(texto, ok) { try { await navigator.clipboard.writeText(texto); nota(ok); } catch { nota("O aparelho não deixou copiar. Tente de novo."); } }
 // Apagar pede um segundo toque no mesmo botão.
 function certeza(b, texto = "Toque de novo para apagar") { if (b.dataset.ok) return true; const era = b.textContent; b.dataset.ok = 1; b.textContent = texto; setTimeout(() => { if (b.isConnected) { delete b.dataset.ok; b.textContent = era; } }, 5000); return false; }
-function limpar() { Object.assign(est, { dia: null, lancarDia: hoje(), lancarLocal: null, loteLocal: null, abrir: null, confirma: null, novoLocal: null, resolver: null }); $("nota").style.display = "none"; }
+function limpar() { Object.assign(est, { dia: null, lancarDia: hoje(), lancarLocal: null, loteLocal: null, abrir: null, confirma: null, novoLocal: null, novoChamado: false, resolver: null }); $("nota").style.display = "none"; }
 function mudaDia(n) { const d = G.somaDias(T.diaDoPainel(), n); if (d <= hoje()) { est.dia = d; desenhar(); } }
 function mudaLancar(n) { const d = G.somaDias(est.lancarDia, n); if (d <= hoje()) { est.lancarDia = d; est.lancarLocal = null; est.confirma = null; desenhar(); scrollTo(0, 0); } }
 const LISTA = { chamados: "oco", fiscalizacao: "doc", tratamentos: "trat", tarefas: "tar", cargas: "cargas", racao: "rac", visitas: "vis" };
@@ -279,7 +282,8 @@ const acoes = {
   lancarDia(b) { est.lancarLocal = null; est.lancarDia = b.dataset.d; ir("lancar"); },
   novo(b) { est.novoLocal = b.dataset.l; est.abrir = null; ir(b.dataset.h); },
   editar(b) { est.abrir = b.dataset.id; desenhar(); document.querySelector("#tela form")?.scrollIntoView({ block: "start" }); },
-  cancelar() { est.abrir = null; est.novoLocal = null; desenhar(); },
+  abrirChamado() { est.novoChamado = true; est.abrir = null; desenhar(); $("o-local").focus(); },
+  cancelar() { est.abrir = null; est.novoLocal = null; est.novoChamado = false; desenhar(); },
   apagar(b) { if (!certeza(b)) return; const t = LISTA[endereco()], id = est.abrir, { id: _, ...antes } = D.S[t].find((x) => x.id === id); D.gravar({ t, id, d: null }); est.abrir = null; desenhar(); nota("Apagado.", () => D.gravar({ t, id, d: antes })); },
   apagarDia(b) { if (!certeza(b)) return; const local = est.lancarLocal, dia = est.lancarDia, antes = G.registro(D.S, local, dia); D.gravar({ t: "dia", local, dia, d: null }); desenhar(); nota(`Dia apagado no ${local}.`, () => D.gravar({ t: "dia", local, dia, d: antes })); },
   comecar: (b) => mudarItem("oco", b.dataset.id, { andamento: hoje(), resp: D.eu && !D.demo ? D.eu.nome : "Você" }, "Chamado em andamento."),
@@ -292,7 +296,6 @@ const acoes = {
   cadastrarLote(b) { est.loteLocal = b.dataset.l; ir("lotes"); },
   encerrar(b) { if (!certeza(b, "Toque de novo para encerrar")) return; const { id, ...antes } = D.S.lotes.find((x) => x.local === est.loteLocal && !x.fim); D.gravar({ t: "lotes", id, d: { ...antes, fim: hoje() } }); est.loteLocal = null; desenhar(); nota("Lote encerrado.", () => D.gravar({ t: "lotes", id, d: antes })); },
   diaMenos: () => mudaDia(-1), diaMais: () => mudaDia(1),
-  copiar: () => copiar(G.textoResumo(D.S, T.diaDoPainel()), "Resumo copiado. Cole no WhatsApp."),
   demo() { limpar(); D.verExemplo(true); ir("hoje"); },
   sairDemo() { limpar(); D.verExemplo(false); desenhar(); },
   foto(b) { est.fotoLocais = b.dataset.l ? [b.dataset.l] : []; est.fotoDias = 1; ir("foto"); },
@@ -307,9 +310,7 @@ const acoes = {
     else nota("Foto copiada. Abra o WhatsApp, segure o dedo na mensagem e toque em Colar.");
   },
   excel: () => baixar(`granja-${hoje()}.xlsx`, () => Planilha.abas(D.S, T.diaDoPainel())),
-  excelFiscal: () => baixar(`fiscalizacao-${hoje()}.xlsx`, () => Planilha.fiscal(D.S, hoje())),
-  folhaPapel: () => baixar("folha-do-dia.xlsx", () => Planilha.folha(D.S, hoje())),
-  copiarDados: () => copiar(Planilha.colavel(Planilha.abas(D.S, T.diaDoPainel())[1]), "Copiado. Cole no Excel ou no Google Planilhas."),
+  folhaPapel() { $("papel").innerHTML = T.folhaPapel(); print(); },
 };
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b) acoes[b.dataset.a](b); });
 // Tocar em Lançar no menu sempre volta para a escolha do galinheiro.
@@ -318,7 +319,7 @@ for (const ev of ["pointerdown", "pointermove"]) document.addEventListener(ev, (
 // Na folha com todos, Enter passa para o próximo campo em vez de salvar pela metade.
 document.addEventListener("keydown", (e) => { if (e.key !== "Enter" || !e.target.matches?.("#f-folha input")) return; e.preventDefault(); const c = [...document.querySelectorAll("#f-folha input")]; c[c.indexOf(e.target) + 1]?.focus(); });
 let antes = endereco();
-addEventListener("hashchange", () => { const h = endereco(); if (h !== antes) est.abrir = null; if (h === "folha") est.lancarLocal = null; est.resolver = null; if (!["chamados", "tratamentos"].includes(h)) est.novoLocal = null; antes = h; est.senhaDe = null; desenhar(); scrollTo(0, 0); if (!D.tela && !D.demo) { if (h === "pessoas") comServidor(null, abrirPessoas); if (h === "historico") comServidor(null, abrirHistorico); } });
+addEventListener("hashchange", () => { const h = endereco(); if (h !== antes) est.abrir = null; if (h === "folha") est.lancarLocal = null; est.resolver = null; est.novoChamado = false; if (!["chamados", "tratamentos"].includes(h)) est.novoLocal = null; antes = h; est.senhaDe = null; desenhar(); scrollTo(0, 0); if (!D.tela && !D.demo) { if (h === "pessoas") comServidor(null, abrirPessoas); if (h === "historico") comServidor(null, abrirHistorico); } });
 let larg = innerWidth; addEventListener("resize", () => { if (innerWidth !== larg) { larg = innerWidth; T.graficos(); } });
 
 // Instalar como aplicativo, onde o navegador oferece.

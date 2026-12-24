@@ -22,7 +22,7 @@ Twenty laying sheds, each with its own numbers every day: boxes of eggs, deaths,
 - **Analysis:** compares each shed with the week before, with the breed guide and with the other sheds, then says what stands out, the numbers behind it and what to do. Includes feed cost per box, so the owner knows how low a price can go.
 - **Tickets:** anyone opens one, someone takes it, and closing it asks what fixed the problem. The next ticket of the same kind shows that answer.
 - **Stock** of eggs and feed, truck loads with invoice and due date, average price per customer.
-- **Inspection:** documents with expiry warnings, who inspects what in Rondônia, and one Excel file with the records an inspector asks for.
+- **Inspection:** documents with expiry warnings, who inspects what in Rondônia, and the records an inspector asks for in one WhatsApp message.
 - **Sharing:** draws a PNG summary for WhatsApp and exports a real `.xlsx` workbook, both made in the browser.
 - **Works offline** and installs on the phone (PWA).
 

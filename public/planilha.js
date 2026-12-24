@@ -77,25 +77,6 @@
     ];
   }
 
-  // Só o que a fiscalização costuma pedir.
-  function fiscal(S, hoje) {
-    const mortes = Object.entries(S.dias).flatMap(([l, x]) => Object.entries(x).filter(([, r]) => r?.mortas != null).map(([d, r]) => [d, l, r.mortas, r.obs])).sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : a[1] < b[1] ? -1 : 1));
-    return [...abas(S, hoje).filter((a) => ["Lotes", "Tratamentos", "Visitas", "Tarefas", "Documentos"].includes(a.nome)), { nome: "Mortes por dia", colunas: [["Dia", 12, 2], ["Local", 8], ["Aves mortas", 10, 3], ["Observação", 44]], linhas: mortes }];
-  }
-
-  // Folha para imprimir e anotar à mão, na mesma ordem da tela "Todos de uma vez".
-  function folha(S, hoje) {
-    const com = G.LOCAIS.filter((l) => G.loteEm(S, l, hoje)), ls = com.length ? com : G.LOCAIS;
-    return [{ nome: "Folha do dia", folha: "Dia ____/____/______          Quem anotou: ______________________________",
-      colunas: [["Local", 8, 7], ["Comercial (caixas)", 14, 6], ["Sujos (caixas)", 14, 6], ["Aves mortas", 10, 6], ["Ração (kg)", 11, 6], ["Problema ou observação", 44, 6]], linhas: ls.map((l) => [l, l[0] === "P" ? "—" : "", l[0] === "P" ? "—" : "", "", "", ""]) }];
-  }
-
-  // Texto separado por tabulação, para colar no Excel ou no Google Planilhas.
-  function colavel(a) {
-    const c = (v, s) => v == null ? "" : s === 2 ? G.br(v) : typeof v === "number" ? String(Math.round(v * 100) / 100).replace(".", ",") : String(v).replace(/[\t\r\n]+/g, " ").replace(/^(?=[=+\-@])/, "'");
-    return [a.colunas.map((x) => x[0]), ...a.linhas.map((l) => l.map((v, i) => c(v, a.colunas[i][2])))].map((l) => l.join("\t")).join("\r\n");
-  }
-
-  const P = { montar, abas, fiscal, folha, colavel };
+  const P = { montar, abas };
   if (typeof module !== "undefined") module.exports = P; else raiz.Planilha = P;
 })(globalThis);
